@@ -159,7 +159,7 @@
     }
   ];
 
-  const BREAK_WORLD_WIDTH = 800;
+  let breakWorldWidth = 800;
   const BREAK_GROUND_Y = 232;
   const BREAK_DIALOGUE = [
     { speaker: "ТЫ", text: "Да, и чего мне с этим светильником теперь делать?" },
@@ -172,6 +172,46 @@
     { speaker: "БЭКЕНДЕР", text: "Он серет под себя и бормочет что-то типа «Вабба-лабба-даб-даб». И начиная с 3 сезона с Риком начинает работать психолог. Рик потихоньку начинает восстанавливаться." },
     { speaker: "ТЫ", text: "Даааа, понятно." }
   ];
+
+  const KIROV_DIALOGUE = [
+    { speaker: "БЭКЕНДЕР", text: "Один актер вложил 30 миллионов долларов из собственных средств в историю Христа, и фильм собрал 610 миллионов долларов. Его состояние достигло примерно 850 миллионов долларов." },
+    { speaker: "БЭКЕНДЕР", text: "Затем его жена, с которой он прожил 31 год, забрала 425 миллионов долларов — половину всего, — потому что не было брачного договора." },
+    { speaker: "БЭКЕНДЕР", text: "Его подруге предлагали 15 миллионов долларов, чтобы она сохранила их записи в секрете. Записи утекли, и она в итоге получила 250 тысяч долларов." },
+    { speaker: "БЭКЕНДЕР", text: "Она потеряла последние 500 тысяч долларов за то, что выступила в шоу. Сиквел выходит в мае 2027 года." },
+    { speaker: "БЭКЕНДЕР", text: "Актер рассказал, как пабовская драка принесла ему «Безумного...», а затем подтверждает сиквел к фильму за 610 миллионов долларов." },
+    { speaker: "БЭКЕНДЕР", text: "Он женился в 1980 году. У них было 7 детей." },
+    { speaker: "БЭКЕНДЕР", text: "2004. Ни одна студия не хочет фильм о Иисусе, снятую на арамейском и латыни. Его собственная компания платит 30 миллионов долларов. Фильм собирает 610 миллионов долларов по всему миру." },
+    { speaker: "БЭКЕНДЕР", text: "28 июля 2006. Его арестовывают за вождение в нетрезвом виде, и он делает антисемитские замечания офицеру. Он публично извиняется. В том же году он и она разъезжаются." },
+    { speaker: "БЭКЕНДЕР", text: "2009. Она подает на развод. В октябре его подруга, российская певица, рожает ему дочь." },
+    { speaker: "БЭКЕНДЕР", text: "2010. Записи, где он беснуется на нее, утекают в сеть. Его агентство рвет с ним контракт." },
+    { speaker: "БЭКЕНДЕР", text: "Декабрь 2011. Развод завершен. Первая, по сообщениям, получает 425 миллионов долларов и половину его доходов от фильмов на всю жизнь. На тот момент это называют самым крупным разводом знаменитостей в истории Голливуда." },
+    { speaker: "БЭКЕНДЕР", text: "Сделка со второй, по слухам, стоила 15 миллионов долларов, если записи останутся в тайне. После утечки она сократилась до 750 тысяч долларов. Он заплатил 250 тысяч долларов. Затем она появилась у Говарда, и суд постановил, что он не должен ей остальные 500 тысяч долларов." },
+    { speaker: "БЭКЕНДЕР", text: "2016. Он снимает другой фильм. 6 номинаций на «Оскар»." },
+    { speaker: "БЭКЕНДЕР", text: "610 миллионов долларов от одного фильма. 425 миллионов долларов жене. 250 тысяч долларов женщине с записями." },
+    { speaker: "БЭКЕНДЕР", text: "Заплатил ли актер за свои собственные слова, или они просто ждали, пока он снова принесет им деньги?" },
+    { speaker: "ТЫ", text: "Да уж, все это слишком сложно." }
+  ];
+
+  const BREAK_SCENES = {
+    park: {
+      id: "park",
+      title: "ПЕРЕРЫВ / ПАРК",
+      width: 800,
+      backendX: 640,
+      nextLevel: 1,
+      prop: "cigarette",
+      dialogue: BREAK_DIALOGUE
+    },
+    kirov: {
+      id: "kirov",
+      title: "КИРОВ / НАБЕРЕЖНАЯ",
+      width: 920,
+      backendX: 750,
+      nextLevel: 4,
+      prop: "bottle",
+      dialogue: KIROV_DIALOGUE
+    }
+  };
 
   const input = {
     left: false,
@@ -232,7 +272,8 @@
   let stats = { throws: 0, escapes: 0 };
   let breakPlayer = null;
   let backend = null;
-  let cigaretteButt = null;
+  let breakScene = BREAK_SCENES.park;
+  let thrownObject = null;
   let breakDialogueIndex = 0;
   let breakEndTimer = 0;
   let breakPromptTimer = 0;
@@ -700,7 +741,9 @@
       if (!isFinalLevel) {
         ui.nextLevel.textContent = currentLevel === 0
           ? "ПЕРЕРЫВ В ПАРКЕ →"
-          : `УРОВЕНЬ ${String(currentLevel + 2).padStart(2, "0")} →`;
+          : currentLevel === 3
+            ? "ПЕРЕРЫВ: КИРОВ →"
+            : `УРОВЕНЬ ${String(currentLevel + 2).padStart(2, "0")} →`;
       }
       playSound("win");
       spawnParticles(door.x + door.w / 2, door.y + 10, 35, 170);
@@ -752,7 +795,9 @@
     breakPromptTimer = duration;
   }
 
-  function startBreak() {
+  function startBreak(sceneId = "park") {
+    breakScene = BREAK_SCENES[sceneId];
+    breakWorldWidth = breakScene.width;
     mode = "breakWalk";
     hideScreens();
     ui.hud.hidden = true;
@@ -773,10 +818,18 @@
       grounded: true,
       invulnerable: 0,
       hasLamp: true,
-      smoking: false
+      smoking: false,
+      drinking: false
     };
-    backend = { x: 640, y: BREAK_GROUND_Y - 20, w: 12, h: 20, facing: -1 };
-    cigaretteButt = null;
+    backend = {
+      x: breakScene.backendX,
+      y: BREAK_GROUND_Y - (breakScene.id === "kirov" ? 28 : 20),
+      w: 12,
+      h: 20,
+      facing: -1,
+      sitting: breakScene.id === "kirov"
+    };
+    thrownObject = null;
     breakDialogueIndex = 0;
     breakEndTimer = 0;
     breakTime = 0;
@@ -787,28 +840,33 @@
   }
 
   function startNextStage() {
-    if (currentLevel === 0) startBreak();
+    if (currentLevel === 0) startBreak("park");
+    else if (currentLevel === 3) startBreak("kirov");
     else startGame(currentLevel + 1);
   }
 
   function renderBreakDialogue() {
-    const line = BREAK_DIALOGUE[breakDialogueIndex];
+    const dialogue = breakScene.dialogue;
+    const line = dialogue[breakDialogueIndex];
     ui.breakSpeaker.textContent = line.speaker;
     ui.breakText.textContent = line.text;
-    ui.breakDialogue.querySelector("small").textContent = `${breakDialogueIndex + 1}/${BREAK_DIALOGUE.length} · ДАЛЕЕ →`;
+    ui.breakDialogue.querySelector("small").textContent = `${breakDialogueIndex + 1}/${dialogue.length} · ДАЛЕЕ →`;
   }
 
   function startBreakConversation() {
     if (mode !== "breakWalk") return;
     const distance = Math.abs(breakPlayer.x - backend.x);
-    if (distance > 65) {
-      showBreakPrompt("ПОДОЙДИ К КУРЯЩЕМУ ЧЕЛОВЕКУ СПРАВА.", 2);
+    const interactionRange = breakScene.id === "kirov" ? 110 : 65;
+    if (distance > interactionRange) {
+      showBreakPrompt(breakScene.id === "kirov" ? "ПОДОЙДИ К ЧЕЛОВЕКУ ЗА СТОЛИКОМ СПРАВА." : "ПОДОЙДИ К КУРЯЩЕМУ ЧЕЛОВЕКУ СПРАВА.", 2);
       return;
     }
 
     mode = "breakDialogue";
     breakPlayer.vx = 0;
-    breakPlayer.smoking = true;
+    breakPlayer.smoking = breakScene.prop === "cigarette";
+    breakPlayer.drinking = breakScene.prop === "bottle";
+    if (breakScene.id === "kirov") breakPlayer.x = Math.min(breakPlayer.x, backend.x - 95);
     breakPlayer.facing = 1;
     breakDialogueIndex = 0;
     ui.breakPrompt.hidden = true;
@@ -822,10 +880,12 @@
     mode = "breakEnd";
     breakEndTimer = 0;
     breakPlayer.smoking = false;
+    breakPlayer.drinking = false;
     breakPlayer.vx = 0;
     ui.breakDialogue.hidden = true;
     ui.breakPrompt.hidden = true;
-    cigaretteButt = {
+    thrownObject = {
+      type: breakScene.prop,
       x: breakPlayer.x + 12,
       y: breakPlayer.y + 9,
       vx: 70,
@@ -838,7 +898,7 @@
 
   function advanceBreakDialogue() {
     if (mode !== "breakDialogue") return;
-    if (breakDialogueIndex < BREAK_DIALOGUE.length - 1) {
+    if (breakDialogueIndex < breakScene.dialogue.length - 1) {
       breakDialogueIndex += 1;
       renderBreakDialogue();
       tone(220 + breakDialogueIndex * 12, 0.035, 0, 0.01, 260);
@@ -855,13 +915,13 @@
       const direction = Number(input.right) - Number(input.left);
       breakPlayer.vx = approach(breakPlayer.vx, direction * 48, 260 * dt);
       if (direction !== 0) breakPlayer.facing = direction;
-      breakPlayer.x = clamp(breakPlayer.x + breakPlayer.vx * dt, 20, BREAK_WORLD_WIDTH - 30);
+      breakPlayer.x = clamp(breakPlayer.x + breakPlayer.vx * dt, 20, breakWorldWidth - 30);
 
       if (breakPromptTimer > 0) {
         breakPromptTimer -= dt;
         if (breakPromptTimer <= 0) ui.breakPrompt.hidden = true;
       } else {
-        const nearBackend = Math.abs(breakPlayer.x - backend.x) <= 65;
+        const nearBackend = Math.abs(breakPlayer.x - backend.x) <= (breakScene.id === "kirov" ? 110 : 65);
         ui.breakPrompt.hidden = !nearBackend;
         if (nearBackend) ui.breakPrompt.textContent = "E / SPACE — ПОГОВОРИТЬ";
       }
@@ -869,28 +929,29 @@
       breakPlayer.vx = 0;
     } else if (mode === "breakEnd") {
       breakEndTimer += dt;
-      if (cigaretteButt) {
-        cigaretteButt.vy += 340 * dt;
-        cigaretteButt.x += cigaretteButt.vx * dt;
-        cigaretteButt.y += cigaretteButt.vy * dt;
-        cigaretteButt.angle += dt * 8;
-        if (cigaretteButt.y >= BREAK_GROUND_Y - 3) {
-          cigaretteButt.y = BREAK_GROUND_Y - 3;
-          cigaretteButt.vx = 0;
-          cigaretteButt.vy = 0;
+      if (thrownObject) {
+        thrownObject.vy += 340 * dt;
+        thrownObject.x += thrownObject.vx * dt;
+        thrownObject.y += thrownObject.vy * dt;
+        thrownObject.angle += dt * 8;
+        const groundOffset = thrownObject.type === "bottle" ? 8 : 3;
+        if (thrownObject.y >= BREAK_GROUND_Y - groundOffset) {
+          thrownObject.y = BREAK_GROUND_Y - groundOffset;
+          thrownObject.vx = 0;
+          thrownObject.vy = 0;
         }
       }
       if (breakEndTimer > 0.4) {
         breakPlayer.vx = 44;
-        breakPlayer.x = clamp(breakPlayer.x + breakPlayer.vx * dt, 20, BREAK_WORLD_WIDTH - 20);
+        breakPlayer.x = clamp(breakPlayer.x + breakPlayer.vx * dt, 20, breakWorldWidth - 20);
       }
       if (breakEndTimer >= 2) {
-        startGame(1);
+        startGame(breakScene.nextLevel);
         return;
       }
     }
 
-    const targetCamera = clamp(breakPlayer.x - WIDTH * 0.38, 0, BREAK_WORLD_WIDTH - WIDTH);
+    const targetCamera = clamp(breakPlayer.x - WIDTH * 0.38, 0, breakWorldWidth - WIDTH);
     camera.x += (targetCamera - camera.x) * Math.min(1, dt * 5);
   }
 
@@ -1726,6 +1787,70 @@
     }
   }
 
+  function drawBottle(entity, time) {
+    const direction = entity.facing || 1;
+    const bottleX = direction > 0 ? entity.x + entity.w + 5 : entity.x - 5;
+    const bottleY = entity.y + 10;
+    ctx.save();
+    ctx.translate(Math.round(bottleX), Math.round(bottleY));
+    ctx.rotate(direction * 0.2 + Math.sin(time * 2) * 0.06);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(-1, -8, 3, 3);
+    ctx.fillRect(-2, -6, 5, 2);
+    ctx.fillRect(-3, -4, 6, 9);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(-1, -3, 3, 5);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(-2, 0, 5, 2);
+    ctx.restore();
+  }
+
+  function drawTable(x, y) {
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(x, y, 58, 3);
+    ctx.fillRect(x + 7, y + 3, 3, BREAK_GROUND_Y - y - 3);
+    ctx.fillRect(x + 48, y + 3, 3, BREAK_GROUND_Y - y - 3);
+    ctx.fillRect(x + 3, BREAK_GROUND_Y - 2, 12, 2);
+    ctx.fillRect(x + 43, BREAK_GROUND_Y - 2, 12, 2);
+    ctx.fillRect(x + 31, y - 7, 5, 7);
+    ctx.fillRect(x + 33, y - 10, 2, 3);
+    ctx.fillRect(x + 42, y - 4, 6, 4);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(x + 43, y - 3, 4, 2);
+  }
+
+  function drawSeatedBackend(entity, time) {
+    ctx.save();
+    ctx.translate(Math.round(entity.x) + entity.w, Math.round(entity.y));
+    ctx.scale(-1, 1);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(9, 8, 2, 23);
+    ctx.fillRect(0, 15, 11, 2);
+    ctx.fillRect(0, 17, 2, 12);
+    ctx.fillRect(2, 0, 8, 7);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(2, 0, 8, 2);
+    ctx.fillRect(7, 3, 1, 1);
+    ctx.fillRect(3, 5, 5, 1);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(1, 7, 10, 9);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(3, 9, 6, 6);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(9, 9, 6, 2);
+    ctx.fillRect(0, 15, 8, 3);
+    ctx.fillRect(0, 17, 3, 4);
+    ctx.fillRect(-1, 20, 5, 1);
+    ctx.restore();
+    drawBottle(entity, time);
+
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 6px 'Courier New', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("БЭКЕНДЕР", entity.x + entity.w / 2, entity.y - 12);
+    ctx.textAlign = "left";
+  }
+
   function drawBackend(entity, time) {
     ctx.save();
     ctx.translate(Math.round(entity.x) + entity.w, Math.round(entity.y));
@@ -1760,6 +1885,7 @@
   }
 
   function drawBreakScene(time) {
+    const isKirov = breakScene.id === "kirov";
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
     ctx.fillStyle = "#fff";
@@ -1769,55 +1895,92 @@
       ctx.fillRect(x, y, i % 4 === 0 ? 2 : 1, 1);
     }
 
+    if (isKirov) {
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 174, WIDTH, 1);
+      for (let y = 184; y < 222; y += 9) {
+        for (let x = (y % 17); x < WIDTH; x += 38) {
+          ctx.fillRect(x + Math.round(Math.sin(time + y) * 4), y, 18, 1);
+        }
+      }
+      ctx.fillRect(0, 219, WIDTH, 2);
+      for (let x = 8; x < WIDTH; x += 28) ctx.fillRect(x, 196, 2, 25);
+      ctx.fillRect(0, 197, WIDTH, 1);
+    }
+
     ctx.save();
     ctx.translate(-Math.floor(camera.x * 0.2), 0);
-    for (let x = 15; x < BREAK_WORLD_WIDTH + 300; x += 105) {
-      drawTree(x, 220, 0.55 + (x % 3) * 0.05);
+    for (let x = 15; x < breakWorldWidth + 300; x += isKirov ? 145 : 105) {
+      drawTree(x, 220, isKirov ? 0.45 : 0.55 + (x % 3) * 0.05);
     }
     ctx.restore();
 
     ctx.save();
     ctx.translate(-Math.floor(camera.x), 0);
     ctx.fillStyle = "#fff";
-    ctx.fillRect(0, BREAK_GROUND_Y, BREAK_WORLD_WIDTH, 2);
-    for (let x = 0; x < BREAK_WORLD_WIDTH; x += 18) {
+    ctx.fillRect(0, BREAK_GROUND_Y, breakWorldWidth, 2);
+    for (let x = 0; x < breakWorldWidth; x += 18) {
       ctx.fillRect(x, BREAK_GROUND_Y + 7, 8, 1);
       ctx.fillRect(x + 5, BREAK_GROUND_Y - 4, 1, 3);
       ctx.fillRect(x + 12, BREAK_GROUND_Y + 13, 2, 1);
     }
 
-    drawTree(90, BREAK_GROUND_Y, 0.9);
-    drawTree(285, BREAK_GROUND_Y, 1.05);
-    drawTree(455, BREAK_GROUND_Y, 0.82);
-    drawTree(650, BREAK_GROUND_Y, 1.18);
-    drawTree(785, BREAK_GROUND_Y, 0.75);
+    if (isKirov) {
+      drawTree(105, BREAK_GROUND_Y, 0.85);
+      drawTree(340, BREAK_GROUND_Y, 1.02);
+      drawTree(755, BREAK_GROUND_Y, 1.2);
+      drawTree(900, BREAK_GROUND_Y, 0.72);
+    } else {
+      drawTree(90, BREAK_GROUND_Y, 0.9);
+      drawTree(285, BREAK_GROUND_Y, 1.05);
+      drawTree(455, BREAK_GROUND_Y, 0.82);
+      drawTree(650, BREAK_GROUND_Y, 1.18);
+      drawTree(785, BREAK_GROUND_Y, 0.75);
+    }
 
-    if (backend) drawBackend(backend, time);
+    if (backend && isKirov) {
+      drawTable(backend.x - 62, 210);
+      drawSeatedBackend(backend, time);
+    } else if (backend) {
+      drawBackend(backend, time);
+    }
     if (breakPlayer) {
       drawPlayer(breakPlayer, time * 0.55, true);
       if (breakPlayer.smoking) drawCigarette(breakPlayer, time);
+      if (breakPlayer.drinking) drawBottle(breakPlayer, time);
     }
 
-    if (cigaretteButt) {
+    if (thrownObject) {
       ctx.save();
-      ctx.translate(Math.round(cigaretteButt.x), Math.round(cigaretteButt.y));
-      ctx.rotate(cigaretteButt.angle);
+      ctx.translate(Math.round(thrownObject.x), Math.round(thrownObject.y));
+      ctx.rotate(thrownObject.angle);
       ctx.fillStyle = "#fff";
-      ctx.fillRect(-3, -1, 6, 2);
-      ctx.fillStyle = "#000";
-      ctx.fillRect(1, -1, 2, 2);
+      if (thrownObject.type === "bottle") {
+        ctx.fillRect(-1, -8, 3, 3);
+        ctx.fillRect(-3, -5, 6, 11);
+        ctx.fillStyle = "#000";
+        ctx.fillRect(-1, -3, 3, 6);
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(-3, 0, 6, 2);
+      } else {
+        ctx.fillRect(-3, -1, 6, 2);
+        ctx.fillStyle = "#000";
+        ctx.fillRect(1, -1, 2, 2);
+      }
       ctx.restore();
     }
     ctx.restore();
 
+    const caption = breakScene.title;
+    const captionWidth = Math.min(210, caption.length * 6 + 16);
     ctx.fillStyle = "#000";
-    ctx.fillRect(8, 8, 126, 20);
+    ctx.fillRect(8, 8, captionWidth, 20);
     ctx.strokeStyle = "#fff";
     ctx.lineWidth = 1;
-    ctx.strokeRect(8.5, 8.5, 126, 20);
+    ctx.strokeRect(8.5, 8.5, captionWidth, 20);
     ctx.fillStyle = "#fff";
     ctx.font = "bold 8px 'Courier New', monospace";
-    ctx.fillText("ПЕРЕРЫВ / ПАРК", 15, 14);
+    ctx.fillText(caption, 15, 14);
   }
 
   function positionComicSpeech(element, entity) {
