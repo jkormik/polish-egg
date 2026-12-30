@@ -892,6 +892,40 @@ kbd {
   clip-path: polygon(0 0, 100% 0, 100% 60%, 83% 45%, 69% 80%, 50% 44%, 24% 75%, 0 55%);
 }
 
+.boss-portrait.is-designer .portrait-hair {
+  top: 11%;
+  right: 8%;
+  left: 8%;
+  height: 35%;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 79% 73%, 71% 35%, 48% 55%, 22% 38%, 18% 100%, 0 100%);
+}
+
+.boss-portrait.is-designer::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 24%;
+  right: 3%;
+  width: 15%;
+  height: 25%;
+  background: var(--black);
+}
+
+.boss-portrait.is-logistic .portrait-hair {
+  height: 13%;
+  clip-path: none;
+}
+
+.boss-portrait.is-logistic .portrait-hair::after {
+  content: "";
+  position: absolute;
+  right: -15%;
+  bottom: 0;
+  width: 45%;
+  height: 3px;
+  background: var(--black);
+}
+
 .portrait-glasses {
   position: absolute;
   z-index: 2;

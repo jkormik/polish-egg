@@ -160,6 +160,29 @@
     }
   ];
 
+  const HUNTER_INFO = {
+    designer: {
+      name: "ДИЗАЙНЕР",
+      phrases: [
+        "МНЕ УЛЬТРАБОСС ПОСТАВИЛ ЗАДАЧУ. Я НЕ МОГУ ЕЁ НЕ ВЫПОЛНИТЬ. ПОМОГИ",
+        "Я ПРОСТО ДЕЛАЮ МАКЕТ. ПОЙМАТЬ ТЕБЯ — ЭТО УЖЕ ВТОРАЯ СТРАНИЦА МАКЕТА",
+        "ДАЙ СЕБЯ ПОЙМАТЬ. МНЕ НУЖНО ЗАКРЫТЬ ЗАДАЧУ",
+        "ПОМОГИ. Я НЕ ХОЧУ ДЕЛАТЬ ТРЕТЬЮ ВЕРСИЮ ПОГОНИ",
+        "У МЕНЯ ДЕДЛАЙН. И ТЫ В НЁМ ОТМЕЧЕН КРАСНЫМ"
+      ]
+    },
+    logistic: {
+      name: "ЛОГИСТ",
+      phrases: [
+        "МНЕ УЛЬТРАБОСС ПОСТАВИЛ ЗАДАЧУ. Я НЕ МОГУ ЕЁ НЕ ВЫПОЛНИТЬ. ПОМОГИ",
+        "ТЫ СЛОМАЛ ЦЕПОЧКУ ПОСТАВКИ. ОСТАНОВИСЬ",
+        "Я ВЕДУ ТЕБЯ КАК ГРУЗ. У ТЕБЯ ДАЖЕ НЕТ ТРЕК-НОМЕРА",
+        "ПОМОГИ МНЕ ДОСТАВИТЬ ТЕБЯ УЛЬТРАБОССУ ВОВРЕМЯ",
+        "СВЕТИЛЬНИК НЕ ПРОШЁЛ ТАМОЖНЮ"
+      ]
+    }
+  };
+
   let breakWorldWidth = 800;
   const BREAK_GROUND_Y = 232;
   const BREAK_DIALOGUE = [
@@ -276,6 +299,8 @@
   let currentDifficulty = loadDifficulty();
   let player;
   let boss;
+  let hunters = [];
+  let caughtBy = null;
   let eggs = [];
   let particles = [];
   let camera = { x: 0 };
@@ -287,6 +312,7 @@
   let correctMessenger = "telegram";
   let speechCountdown = 0;
   let speechVisible = 0;
+  let speechSource = null;
   let lastPhrase = "";
   let idleTime = 0;
   let idleAnnounced = false;
@@ -437,8 +463,24 @@
       coyote: 0,
       stun: 0,
       shock: 0,
-      fallen: 0
+      fallen: 0,
+      role: "boss",
+      speechCountdown: 0,
+      phraseIndex: 0
     };
+  }
+
+  function makeHunter(role) {
+    const hunter = makeBoss();
+    hunter.role = role;
+    hunter.x = clamp(bossSpawn.x - (role === "designer" ? 32 : 64), 0, worldWidth - hunter.w);
+    const spawnPlatformIndex = LEVELS[currentLevel]?.bossPlatform;
+    if (spawnPlatformIndex !== undefined) {
+      const platform = ledges[spawnPlatformIndex];
+      hunter.x = clamp(hunter.x, platform.x, platform.x + platform.w - hunter.w);
+    }
+    hunter.speechCountdown = role === "designer" ? 3.2 : 5.1;
+    return hunter;
   }
 
   function clamp(value, min, max) {
@@ -557,6 +599,10 @@
   function resetLevel() {
     player = makePlayer();
     boss = makeBoss();
+    hunters = [boss];
+    if (currentLevel >= 9) hunters.push(makeHunter("designer"));
+    if (currentLevel >= 14) hunters.push(makeHunter("logistic"));
+    caughtBy = null;
     eggs = [];
     particles = [];
     camera.x = clamp(playerSpawn.x - WIDTH * 0.4, 0, worldWidth - WIDTH);
@@ -567,6 +613,7 @@
     stats = { throws: 0, escapes: 0 };
     speechCountdown = 2.2;
     speechVisible = 0;
+    speechSource = null;
     lastPhrase = "";
     idleTime = 0;
     idleAnnounced = false;
@@ -597,7 +644,12 @@
     ui.touch.hidden = false;
     ui.speech.hidden = true;
     ui.playerSpeech.hidden = true;
-    showToast("НАЙДИ СВЕТИЛЬНИК. НЕ ДАЙ УЛЬТРАБОССУ СЕБЯ ПОЙМАТЬ.", 3.2);
+    const arrivalWarning = currentLevel === 9
+      ? "ДИЗАЙНЕР ПОДКЛЮЧИЛАСЬ К ПОГОНЕ. ТЕПЕРЬ ИХ ДВОЕ."
+      : currentLevel === 14
+        ? "ЛОГИСТ ПОДКЛЮЧИЛСЯ К ПОГОНЕ. ТЕПЕРЬ ИХ ТРОЕ."
+        : "НАЙДИ СВЕТИЛЬНИК. НЕ ДАЙ ПОГОНЕ СЕБЯ ПОЙМАТЬ.";
+    showToast(arrivalWarning, 3.2);
     playSound("start");
   }
 
@@ -643,6 +695,8 @@
 
   function showBossPhrase(text, duration = 3.8, isWrite = false) {
     const shouldLog = !isWrite || !idleWriteLogged;
+    speechSource = boss;
+    ui.speech.querySelector("b").textContent = "УЛЬТРАБОСС";
     ui.speechText.textContent = text;
     ui.speech.classList.toggle("is-long", text.length > 85);
     ui.speech.hidden = false;
@@ -650,6 +704,24 @@
     speechVisible = Math.max(duration, Math.min(7, text.length * 0.045));
     if (shouldLog) addDialogueEntry("УЛЬТРАБОСС", isWrite ? "ПИШИ..." : text);
     if (isWrite) idleWriteLogged = true;
+  }
+
+  function showExtraHunterPhrase(hunter) {
+    const info = HUNTER_INFO[hunter.role];
+    const text = info.phrases[hunter.phraseIndex];
+    hunter.phraseIndex = (hunter.phraseIndex + 1) % info.phrases.length;
+    speechSource = hunter;
+    bossIsWriting = false;
+    ui.speech.querySelector("b").textContent = info.name;
+    ui.speechText.textContent = text;
+    ui.speech.classList.toggle("is-long", text.length > 85);
+    ui.speech.hidden = false;
+    speechVisible = Math.max(3.5, Math.min(6, text.length * 0.04));
+    addDialogueEntry(info.name, text);
+
+    for (const other of hunters.slice(1)) {
+      if (other !== hunter) other.speechCountdown = Math.max(other.speechCountdown, 4);
+    }
   }
 
   function showPlayerPhrase(text, duration = 3.4) {
@@ -697,12 +769,19 @@
     ui.eggStatus.textContent = readiness >= 1 ? "ГОТОВО" : "ЖДИ...";
   }
 
-  function openGuess() {
+  function openGuess(hunter = boss) {
     if (mode !== "playing") return;
     mode = "guess";
+    caughtBy = hunter;
+    const hunterName = hunter.role === "boss" ? "УЛЬТРАБОСС" : HUNTER_INFO[hunter.role].name;
+    document.getElementById("caught-label").textContent = `ТЕБЯ ПОЙМАЛА ПОГОНЯ: ${hunterName}`;
+    document.getElementById("guess-speaker").textContent = `${hunterName} СПРАШИВАЕТ`;
+    document.getElementById("guess-portrait").className = `boss-portrait is-${hunter.role}`;
     clearInput();
     correctMessenger = Math.random() < 0.5 ? "telegram" : "whatsapp";
-    addDialogueEntry("УЛЬТРАБОСС", "ТЫ ЧИТАЛ ЗАДАНИЕ, КОТОРОЕ Я ТЕБЕ НАПИСАЛ В МЕССЕНДЖЕРЕ?");
+    const writeVerb = hunter.role === "designer" ? "НАПИСАЛА" : "НАПИСАЛ";
+    document.getElementById("guess-title").innerHTML = `«ТЫ ЧИТАЛ ЗАДАНИЕ,<br>КОТОРОЕ Я ТЕБЕ ${writeVerb}<br>В МЕССЕНДЖЕРЕ?»`;
+    addDialogueEntry(hunterName, `ТЫ ЧИТАЛ ЗАДАНИЕ, КОТОРОЕ Я ТЕБЕ ${writeVerb} В МЕССЕНДЖЕРЕ?`);
     ui.guess.hidden = false;
     ui.dialogueLog.hidden = true;
     ui.touch.hidden = true;
@@ -727,14 +806,18 @@
     ui.dialogueLog.hidden = false;
     ui.touch.hidden = false;
     stats.escapes += 1;
-    boss.stun = 3.2;
-    boss.shock = 3.2;
-    boss.vx = 0;
+    for (const hunter of hunters) {
+      hunter.stun = Math.max(hunter.stun, 3.2);
+      hunter.shock = 3.2;
+      hunter.vx = 0;
+    }
     player.invulnerable = 1.4;
-    const pushDirection = boss.x < player.x ? -1 : 1;
-    boss.x = clamp(boss.x + pushDirection * 44, 0, worldWidth - boss.w);
+    const captor = caughtBy || boss;
+    const pushDirection = captor.x < player.x ? -1 : 1;
+    captor.x = clamp(captor.x + pushDirection * 44, 0, worldWidth - captor.w);
     spawnParticles(player.x + player.w / 2, player.y + 8, 12, 100);
-    showToast("УГАДАЛ! УЛЬТРАБОСС В ШОКЕ. У ТЕБЯ 3 СЕКУНДЫ.", 2.6);
+    const captorName = captor.role === "boss" ? "УЛЬТРАБОСС" : HUNTER_INFO[captor.role].name;
+    showToast(`УГАДАЛ! ${captorName} В ШОКЕ. У ТЕБЯ 3 СЕКУНДЫ.`, 2.6);
     playSound("escape");
   }
 
@@ -1193,14 +1276,15 @@
     );
   }
 
-  function respawnBoss() {
+  function respawnHunter(hunter) {
     const behind = player.facing >= 0 ? -1 : 1;
-    let x = clamp(player.x + behind * 145, 10, worldWidth - 30);
-    let surface = grounds.find((ground) => x >= ground.x + 5 && x <= ground.x + ground.w - boss.w - 5);
+    const roleDistance = hunter.role === "designer" ? 25 : hunter.role === "logistic" ? 50 : 0;
+    let x = clamp(player.x + behind * (145 + roleDistance), 10, worldWidth - 30);
+    let surface = grounds.find((ground) => x >= ground.x + 5 && x <= ground.x + ground.w - hunter.w - 5);
 
     if (!surface) {
       surface = grounds.reduce((closest, ground) => {
-        const center = clamp(x, ground.x + 8, ground.x + ground.w - boss.w - 8);
+        const center = clamp(x, ground.x + 8, ground.x + ground.w - hunter.w - 8);
         const distance = Math.abs(center - x);
         return !closest || distance < closest.distance ? { ground, center, distance } : closest;
       }, null);
@@ -1208,53 +1292,61 @@
       surface = surface.ground;
     }
 
-    boss.x = x;
-    boss.y = surface.y - boss.h;
-    boss.vx = 0;
-    boss.vy = 0;
-    boss.grounded = true;
-    boss.fallen = 0;
+    hunter.x = x;
+    hunter.y = surface.y - hunter.h;
+    hunter.vx = 0;
+    hunter.vy = 0;
+    hunter.grounded = true;
+    hunter.fallen = 0;
   }
 
-  function updateBoss(dt) {
-    if (boss.stun > 0) {
-      boss.stun = Math.max(0, boss.stun - dt);
-      boss.shock = Math.max(0, boss.shock - dt);
-      boss.vx = approach(boss.vx, 0, 1100 * dt);
-      moveWithPlatforms(boss, dt);
+  function updateHunter(hunter, dt) {
+    if (hunter.stun > 0) {
+      hunter.stun = Math.max(0, hunter.stun - dt);
+      hunter.shock = Math.max(0, hunter.shock - dt);
+      hunter.vx = approach(hunter.vx, 0, 1100 * dt);
+      moveWithPlatforms(hunter, dt);
     } else {
-      const dx = player.x - boss.x;
+      const dx = player.x - hunter.x;
       const direction = dx >= 0 ? 1 : -1;
       const distance = Math.abs(dx);
-      let speed = (player.hasLamp ? 101 : 84) + Math.min(12, currentLevel * 0.55);
-      if (distance > 230) speed = 113 + Math.min(12, currentLevel * 0.55);
-      if (distance > 400) speed = 124;
+      const roleBoost = hunter.role === "designer" ? 2 : hunter.role === "logistic" ? -2 : 0;
+      let speed = (player.hasLamp ? 101 : 84) + Math.min(12, currentLevel * 0.55) + roleBoost;
+      if (distance > 230) speed = 113 + Math.min(12, currentLevel * 0.55) + roleBoost;
+      if (distance > 400) speed = 124 + roleBoost;
 
-      boss.facing = direction;
-      boss.vx = approach(boss.vx, direction * speed, (boss.grounded ? 650 : 360) * dt);
+      hunter.facing = direction;
+      hunter.vx = approach(hunter.vx, direction * speed, (hunter.grounded ? 650 : 360) * dt);
 
-      if (boss.grounded) {
-        const playerIsAbove = player.y + player.h < boss.y + boss.h - 13;
-        const shouldJumpGap = !hasSupportAhead(boss, direction);
+      if (hunter.grounded) {
+        const playerIsAbove = player.y + player.h < hunter.y + hunter.h - 13;
+        const shouldJumpGap = !hasSupportAhead(hunter, direction);
         const closeEnoughToJump = distance < 150;
         if ((playerIsAbove && closeEnoughToJump) || shouldJumpGap) {
-          boss.vy = -JUMP_SPEED * 0.97;
-          boss.grounded = false;
+          hunter.vy = -JUMP_SPEED * 0.97;
+          hunter.grounded = false;
         }
       }
 
-      moveWithPlatforms(boss, dt);
+      moveWithPlatforms(hunter, dt);
     }
 
-    if (boss.y > HEIGHT + 50) {
-      boss.fallen += dt;
-      respawnBoss();
+    if (hunter.y > HEIGHT + 50) {
+      hunter.fallen += dt;
+      respawnHunter(hunter);
     }
 
-    if (Math.abs(player.x - boss.x) > 650) respawnBoss();
+    if (Math.abs(player.x - hunter.x) > 650) respawnHunter(hunter);
 
-    if (player.invulnerable <= 0 && overlaps(player, boss, 2)) {
-      openGuess();
+    if (player.invulnerable <= 0 && overlaps(player, hunter, 2)) {
+      openGuess(hunter);
+    }
+  }
+
+  function updateHunters(dt) {
+    for (const hunter of hunters) {
+      updateHunter(hunter, dt);
+      if (mode !== "playing") break;
     }
   }
 
@@ -1268,12 +1360,15 @@
       egg.y += egg.vy * dt;
       egg.angle += dt * 10 * Math.sign(egg.vx);
 
-      if (overlaps(egg, boss)) {
-        boss.stun = Math.max(boss.stun, 1);
-        boss.vx *= 0.25;
+      const hitHunter = hunters.find((hunter) => overlaps(egg, hunter));
+      if (hitHunter) {
+        hitHunter.stun = Math.max(hitHunter.stun, 1);
+        hitHunter.vx *= 0.25;
         shake = 3;
         spawnParticles(egg.x + egg.w / 2, egg.y + egg.h / 2, 12, 120);
-        showToast("ПОПАЛ! УЛЬТРАБОСС ОГЛУШЕН НА 1 СЕКУНДУ.", 1);
+        const hunterName = hitHunter.role === "boss" ? "УЛЬТРАБОСС" : HUNTER_INFO[hitHunter.role].name;
+        const stunVerb = hitHunter.role === "designer" ? "ОГЛУШЕНА" : "ОГЛУШЕН";
+        showToast(`ПОПАЛ! ${hunterName} ${stunVerb} НА 1 СЕКУНДУ.`, 1);
         playSound("hit");
         eggs.splice(i, 1);
         continue;
@@ -1336,6 +1431,7 @@
       bossIsWriting = false;
       speechVisible = 0;
       ui.speech.hidden = true;
+      speechSource = null;
       speechCountdown = Math.max(speechCountdown, 1.5);
     }
   }
@@ -1372,12 +1468,25 @@
   function updateSpeech(dt) {
     if (speechVisible > 0) {
       speechVisible -= dt;
-      if (speechVisible <= 0) ui.speech.hidden = true;
+      if (speechVisible <= 0) {
+        ui.speech.hidden = true;
+        speechSource = null;
+      }
     } else if (!idleShouting) {
       speechCountdown -= dt;
       if (speechCountdown <= 0) {
         chooseBossPhrase();
         speechCountdown = 6.5 + Math.random() * 3;
+      }
+    }
+
+    if (!idleShouting) {
+      for (const hunter of hunters.slice(1)) {
+        hunter.speechCountdown -= dt;
+        if (hunter.speechCountdown <= 0 && ui.speech.hidden) {
+          showExtraHunterPhrase(hunter);
+          hunter.speechCountdown = 7 + Math.random() * 3;
+        }
       }
     }
 
@@ -1404,7 +1513,7 @@
 
     updatePlayer(dt);
     if (mode !== "playing") return;
-    updateBoss(dt);
+    updateHunters(dt);
     if (mode !== "playing") return;
     updateEggs(dt);
     updateParticles(dt);
@@ -1666,6 +1775,88 @@
     ctx.restore();
   }
 
+  function drawDesigner(entity, time) {
+    const running = Math.abs(entity.vx) > 15 && entity.grounded;
+    const frame = running ? Math.floor(time * 12) % 4 : 0;
+    const legA = running ? [0, 2, 0, -2][frame] : 0;
+    const legB = -legA;
+
+    ctx.save();
+    ctx.translate(Math.round(entity.x) + (entity.facing < 0 ? entity.w : 0), Math.round(entity.y));
+    ctx.scale(entity.facing, 1);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(3, 0, 6, 6);
+    ctx.fillRect(2, 1, 1, 4);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(3, 0, 6, 2);
+    ctx.fillRect(2, 1, 2, 9);
+    ctx.fillRect(0, 3, 2, 7);
+    ctx.fillRect(8, 2, 1, 1);
+    ctx.fillRect(8, 5, 2, 1);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(2, 7, 8, 6);
+    ctx.fillRect(1, 12, 10, 4);
+    ctx.fillRect(0, 8 + legA, 2, 6);
+    ctx.fillRect(10, 8 - legB, 2, 6);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(3, 10, 6, 1);
+    ctx.fillRect(4, 14, 5, 1);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(3 + legA, 16, 3, 3);
+    ctx.fillRect(7 + legB, 16, 3, 3);
+    ctx.fillRect(2 + legA, 18, 5, 1);
+    ctx.fillRect(7 + legB, 18, 5, 1);
+
+    if (entity.stun > 0) {
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(1, -7, 3, 1);
+      ctx.fillRect(2, -8, 1, 3);
+      ctx.fillRect(8, -9, 3, 1);
+      ctx.fillRect(9, -10, 1, 3);
+    }
+    ctx.restore();
+  }
+
+  function drawLogistic(entity, time) {
+    const running = Math.abs(entity.vx) > 15 && entity.grounded;
+    const frame = running ? Math.floor(time * 11) % 4 : 0;
+    const legA = running ? [0, 2, 0, -2][frame] : 0;
+    const legB = -legA;
+
+    ctx.save();
+    ctx.translate(Math.round(entity.x) + (entity.facing < 0 ? entity.w : 0), Math.round(entity.y));
+    ctx.scale(entity.facing, 1);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(2, 1, 8, 6);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(2, 0, 8, 2);
+    ctx.fillRect(8, 2, 4, 1);
+    ctx.fillRect(7, 3, 1, 1);
+    ctx.fillRect(3, 5, 5, 1);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(1, 8, 10, 8);
+    ctx.fillRect(0, 9 + legA, 2, 6);
+    ctx.fillRect(10, 9 - legB, 2, 6);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(3, 8, 6, 8);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(3, 10, 6, 1);
+    ctx.fillRect(3, 13, 6, 1);
+    ctx.fillRect(2 + legA, 16, 3, 3);
+    ctx.fillRect(7 + legB, 16, 3, 3);
+    ctx.fillRect(1 + legA, 18, 5, 1);
+    ctx.fillRect(7 + legB, 18, 5, 1);
+
+    if (entity.stun > 0) {
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(1, -7, 3, 1);
+      ctx.fillRect(2, -8, 1, 3);
+      ctx.fillRect(8, -9, 3, 1);
+      ctx.fillRect(9, -10, 1, 3);
+    }
+    ctx.restore();
+  }
+
   function drawEgg(egg) {
     ctx.save();
     ctx.translate(Math.round(egg.x + 3), Math.round(egg.y + 4));
@@ -1730,11 +1921,24 @@
 
     if (boss) {
       drawBoss(boss, time);
-      if (Math.abs(boss.x - player.x) < 180 && boss.stun <= 0 && ui.speech.hidden) {
+      if (Math.abs(boss.x - player.x) < 180 && boss.stun <= 0 && speechSource !== boss) {
         ctx.fillStyle = "#fff";
         ctx.font = "bold 5px 'Courier New', monospace";
         ctx.textAlign = "center";
         ctx.fillText("УЛЬТРАБОСС", boss.x + boss.w / 2, boss.y - 7);
+        ctx.textAlign = "left";
+      }
+    }
+
+    for (const hunter of hunters.slice(1)) {
+      if (hunter.role === "designer") drawDesigner(hunter, time);
+      else drawLogistic(hunter, time);
+
+      if (Math.abs(hunter.x - player.x) < 180 && hunter.stun <= 0 && speechSource !== hunter) {
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 5px 'Courier New', monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(HUNTER_INFO[hunter.role].name, hunter.x + hunter.w / 2, hunter.y - 7);
         ctx.textAlign = "left";
       }
     }
@@ -2174,7 +2378,7 @@
   }
 
   function positionComicBubbles() {
-    positionComicSpeech(ui.speech, boss);
+    positionComicSpeech(ui.speech, speechSource || boss);
     positionComicSpeech(ui.playerSpeech, player);
     positionBackendNametag();
   }
