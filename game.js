@@ -39,6 +39,8 @@
     speechText: document.getElementById("boss-speech-text"),
     playerSpeech: document.getElementById("player-speech"),
     playerSpeechText: document.getElementById("player-speech-text"),
+    dialogueLog: document.getElementById("dialogue-log"),
+    dialogueEntries: document.getElementById("dialogue-log-entries"),
     toast: document.getElementById("toast"),
     sound: document.getElementById("sound-button"),
     resultEyebrow: document.getElementById("result-eyebrow"),
@@ -155,6 +157,7 @@
   let idleTime = 0;
   let idleAnnounced = false;
   let idleShouting = false;
+  let idleWriteLogged = false;
   let writeCountdown = 0;
   let playerSpeechVisible = 0;
   let bossIsWriting = false;
@@ -348,6 +351,7 @@
     renderLevelGrid();
     ui.levels.hidden = false;
     ui.hud.hidden = true;
+    ui.dialogueLog.hidden = true;
     ui.touch.hidden = true;
     ui.speech.hidden = true;
     ui.playerSpeech.hidden = true;
@@ -361,6 +365,7 @@
     updateMenuLevel();
     ui.menu.hidden = false;
     ui.hud.hidden = true;
+    ui.dialogueLog.hidden = true;
     ui.touch.hidden = true;
     ui.speech.hidden = true;
     ui.playerSpeech.hidden = true;
@@ -392,12 +397,14 @@
     idleTime = 0;
     idleAnnounced = false;
     idleShouting = false;
+    idleWriteLogged = false;
     writeCountdown = 0;
     playerSpeechVisible = 0;
     bossIsWriting = false;
     toastVisible = 0;
     doorHintCooldown = 0;
     clearInput();
+    ui.dialogueEntries.replaceChildren();
     updateHud();
   }
 
@@ -411,6 +418,7 @@
     hideScreens();
     mode = "playing";
     ui.hud.hidden = false;
+    ui.dialogueLog.hidden = false;
     ui.touch.hidden = false;
     ui.speech.hidden = true;
     ui.playerSpeech.hidden = true;
@@ -440,18 +448,40 @@
     toastVisible = duration;
   }
 
+  function addDialogueEntry(speaker, text) {
+    const entry = document.createElement("div");
+    const author = document.createElement("b");
+    const message = document.createElement("span");
+    entry.className = "dialogue-entry";
+    entry.dataset.speaker = speaker === "ТЫ" ? "player" : "boss";
+    author.textContent = `${speaker}:`;
+    message.textContent = text;
+    entry.append(author, message);
+    ui.dialogueEntries.append(entry);
+
+    const entryLimit = canvas.clientWidth < 600 ? 3 : 4;
+    while (ui.dialogueEntries.children.length > entryLimit) {
+      ui.dialogueEntries.firstElementChild.remove();
+    }
+    ui.dialogueEntries.scrollTop = ui.dialogueEntries.scrollHeight;
+  }
+
   function showBossPhrase(text, duration = 3.8, isWrite = false) {
+    const shouldLog = !isWrite || !idleWriteLogged;
     ui.speechText.textContent = text;
     ui.speech.classList.toggle("is-long", text.length > 85);
     ui.speech.hidden = false;
     bossIsWriting = isWrite;
     speechVisible = Math.max(duration, Math.min(7, text.length * 0.045));
+    if (shouldLog) addDialogueEntry("УЛЬТРАБОСС", isWrite ? "ПИШИ..." : text);
+    if (isWrite) idleWriteLogged = true;
   }
 
   function showPlayerPhrase(text, duration = 3.4) {
     ui.playerSpeechText.textContent = text;
     ui.playerSpeech.hidden = false;
     playerSpeechVisible = duration;
+    addDialogueEntry("ТЫ", text);
   }
 
   function chooseBossPhrase() {
@@ -478,7 +508,9 @@
     mode = "guess";
     clearInput();
     correctMessenger = Math.random() < 0.5 ? "telegram" : "whatsapp";
+    addDialogueEntry("УЛЬТРАБОСС", "ТЫ ЧИТАЛ ЗАДАНИЕ, КОТОРОЕ Я ТЕБЕ НАПИСАЛ В МЕССЕНДЖЕРЕ?");
     ui.guess.hidden = false;
+    ui.dialogueLog.hidden = true;
     ui.touch.hidden = true;
     ui.speech.hidden = true;
     ui.playerSpeech.hidden = true;
@@ -498,6 +530,7 @@
 
     mode = "playing";
     ui.guess.hidden = true;
+    ui.dialogueLog.hidden = false;
     ui.touch.hidden = false;
     stats.escapes += 1;
     boss.stun = 3.2;
@@ -524,6 +557,7 @@
     ui.guess.hidden = true;
     ui.pause.hidden = true;
     ui.result.hidden = false;
+    ui.dialogueLog.hidden = true;
     ui.touch.hidden = true;
     ui.speech.hidden = true;
     ui.playerSpeech.hidden = true;
@@ -894,6 +928,7 @@
       idleTime = 0;
       idleAnnounced = false;
       idleShouting = false;
+      idleWriteLogged = false;
       writeCountdown = 0;
       playerSpeechVisible = 0;
       ui.playerSpeech.hidden = true;
