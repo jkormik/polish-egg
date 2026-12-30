@@ -895,6 +895,46 @@ kbd {
   to { transform: translateY(0); opacity: 1; }
 }
 
+.console-deck {
+  display: none;
+}
+
+.console-brand,
+.console-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 700;
+}
+
+.console-brand > span {
+  font-family: Impact, "Arial Black", sans-serif;
+  font-size: 18px;
+  letter-spacing: 1px;
+}
+
+.console-brand small,
+.console-footer {
+  font-size: 7px;
+  letter-spacing: 1px;
+}
+
+.console-controls-slot {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-height: 84px;
+}
+
+.console-speaker {
+  width: 44px;
+  height: 24px;
+  background: repeating-linear-gradient(90deg, var(--white) 0 2px, transparent 2px 7px);
+  opacity: .55;
+  transform: rotate(-12deg);
+}
+
 @media (pointer: coarse), (max-width: 720px) {
   .touch-controls:not([hidden]) {
     display: flex;
@@ -1026,7 +1066,10 @@ kbd {
   }
 
   .app {
+    display: flex;
+    flex-direction: column;
     width: min(100%, 560px);
+    min-height: 100vh;
     padding-top: max(8px, env(safe-area-inset-top));
     padding-right: max(8px, env(safe-area-inset-right));
     padding-bottom: max(8px, env(safe-area-inset-bottom));
@@ -1034,34 +1077,66 @@ kbd {
   }
 
   .game-frame {
-    aspect-ratio: 4 / 3;
+    flex: 0 0 auto;
+    aspect-ratio: 16 / 9;
     max-height: none;
+    border-radius: 6px 6px 0 0;
+    box-shadow: none;
     touch-action: none;
   }
 
   canvas {
-    height: auto;
     touch-action: none;
   }
 
+  .console-deck {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 150px;
+    padding: 13px 16px 15px;
+    border: 2px solid var(--white);
+    border-top: 0;
+    border-radius: 0 0 24px 24px;
+    background: var(--black);
+    box-shadow: 4px 4px 0 var(--white);
+  }
+
+  .console-controls-slot {
+    width: 100%;
+  }
+
+  .console-footer {
+    padding-top: 8px;
+  }
+
   .menu-actions .button {
-    min-height: 34px;
-    font-size: 9px;
+    min-height: 28px;
+    font-size: 8px;
   }
 
   .touch-controls {
-    right: max(8px, env(safe-area-inset-right));
-    bottom: max(8px, env(safe-area-inset-bottom));
-    left: max(8px, env(safe-area-inset-left));
+    position: static;
+    width: 100%;
+  }
+
+  .touch-move,
+  .touch-action {
+    gap: 12px;
   }
 
   .touch-controls button {
-    width: 52px;
-    height: 52px;
+    width: 60px;
+    height: 60px;
+    font-size: 26px;
+  }
+
+  .touch-action button {
+    border-radius: 50%;
   }
 
   .toast {
-    bottom: calc(25% + 8px);
+    bottom: 12px;
   }
 
   .dialogue-log,

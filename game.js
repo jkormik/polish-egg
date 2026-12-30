@@ -1568,6 +1568,27 @@
   document.getElementById("restart-button").addEventListener("click", () => startGame());
   document.getElementById("result-menu-button").addEventListener("click", showMenu);
 
+  const portraitConsoleQuery = window.matchMedia("(max-width: 680px) and (orientation: portrait), (pointer: coarse) and (orientation: portrait)");
+
+  function placeTouchControls() {
+    const target = portraitConsoleQuery.matches
+      ? document.getElementById("console-controls-slot")
+      : document.getElementById("game-frame");
+    if (ui.touch.parentElement !== target) target.appendChild(ui.touch);
+  }
+
+  function handleConsoleLayoutChange() {
+    clearInput();
+    placeTouchControls();
+  }
+
+  if (typeof portraitConsoleQuery.addEventListener === "function") {
+    portraitConsoleQuery.addEventListener("change", handleConsoleLayoutChange);
+  } else {
+    portraitConsoleQuery.addListener(handleConsoleLayoutChange);
+  }
+
+  placeTouchControls();
   showMenu();
   requestAnimationFrame(frame);
 })();
