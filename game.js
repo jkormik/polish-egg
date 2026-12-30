@@ -10,6 +10,7 @@
   const SAVE_KEY = "polish-egg-progress-v1";
   const DIFFICULTY_KEY = "polish-egg-difficulty-v1";
   const mobileInteractionQuery = window.matchMedia("(pointer: coarse), (max-width: 720px)");
+
   let worldWidth = LEVELS[0]?.width || 1560;
   const FLOOR_Y = 232;
   const GRAVITY = 950;
