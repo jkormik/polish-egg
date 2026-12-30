@@ -2416,8 +2416,10 @@
   }
 
   function positionComicBubbles() {
-    positionComicSpeech(ui.speech, speechSource || boss);
-    positionComicSpeech(ui.playerSpeech, player);
+    if (!portraitConsoleQuery.matches) {
+      positionComicSpeech(ui.speech, speechSource || boss);
+      positionComicSpeech(ui.playerSpeech, player);
+    }
     positionBackendNametag();
   }
 
@@ -2609,16 +2611,27 @@
 
   const portraitConsoleQuery = window.matchMedia("(max-width: 680px) and (orientation: portrait), (pointer: coarse) and (orientation: portrait)");
 
-  function placeTouchControls() {
-    const target = portraitConsoleQuery.matches
-      ? document.getElementById("console-controls-slot")
-      : document.getElementById("game-frame");
-    if (ui.touch.parentElement !== target) target.appendChild(ui.touch);
+  function placeMobileInterface() {
+    const gameFrame = document.getElementById("game-frame");
+    const dockedScreens = [ui.menu, ui.levels, ui.help, ui.pause, ui.guess, ui.result, ui.breakDialogue];
+
+    if (portraitConsoleQuery.matches) {
+      const screenSlot = document.getElementById("console-screen-slot");
+      const logSlot = document.getElementById("console-log-slot");
+      const controlsSlot = document.getElementById("console-controls-slot");
+      screenSlot.append(...dockedScreens);
+      logSlot.appendChild(ui.dialogueLog);
+      controlsSlot.appendChild(ui.touch);
+    } else {
+      gameFrame.appendChild(ui.dialogueLog);
+      gameFrame.append(...dockedScreens);
+      gameFrame.appendChild(ui.touch);
+    }
   }
 
   function handleConsoleLayoutChange() {
     clearInput();
-    placeTouchControls();
+    placeMobileInterface();
   }
 
   if (typeof portraitConsoleQuery.addEventListener === "function") {
@@ -2627,7 +2640,7 @@
     portraitConsoleQuery.addListener(handleConsoleLayoutChange);
   }
 
-  placeTouchControls();
+  placeMobileInterface();
   setDifficulty(currentDifficulty);
   showMenu();
   requestAnimationFrame(frame);

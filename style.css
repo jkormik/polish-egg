@@ -1110,6 +1110,10 @@ kbd {
 }
 
 @media (pointer: coarse), (max-width: 720px) {
+  .comic-speech {
+    display: none !important;
+  }
+
   .touch-controls:not([hidden]) {
     display: flex;
   }
@@ -1373,6 +1377,120 @@ kbd {
     font-size: 7px;
   }
 
+  .console-screen-slot {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .console-log-slot {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  .console-log-slot:has(.dialogue-log[hidden]),
+  .console-controls-slot:has(.touch-controls[hidden]) {
+    display: none;
+  }
+
+  .console-log-slot .dialogue-log {
+    position: relative;
+    top: auto;
+    left: auto;
+    width: 100%;
+    max-height: 86px;
+    transform: none;
+  }
+
+  .console-log-slot .dialogue-log-entries {
+    max-height: 86px;
+    overflow-y: auto;
+  }
+
+  .console-screen-slot .screen {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    min-height: 100%;
+    padding: 6px 0;
+    overflow: visible;
+    background: none;
+  }
+
+  .console-screen-slot .menu-screen {
+    display: block;
+  }
+
+  .console-screen-slot .menu-copy {
+    width: 100%;
+  }
+
+  .console-screen-slot .level-stamp,
+  .console-screen-slot .menu-hint {
+    display: none;
+  }
+
+  .console-screen-slot .menu-actions {
+    width: 100%;
+  }
+
+  .console-screen-slot .menu-actions .button {
+    min-height: 34px;
+    font-size: 9px;
+  }
+
+  .console-screen-slot .difficulty-switch button {
+    min-height: 30px;
+    font-size: 7px;
+  }
+
+  .console-screen-slot .panel {
+    width: 100%;
+    max-height: none;
+    padding: 12px;
+    overflow: visible;
+    box-shadow: none;
+  }
+
+  .console-screen-slot .compact-panel,
+  .console-screen-slot .guess-panel {
+    width: 100%;
+    padding: 12px;
+  }
+
+  .console-screen-slot .boss-portrait {
+    display: none;
+  }
+
+  .console-screen-slot .guess-panel h2 {
+    font-size: 11px;
+  }
+
+  .console-screen-slot .level-grid {
+    max-height: none;
+  }
+
+  .console-screen-slot .jrpg-dialogue {
+    position: relative;
+    bottom: auto;
+    left: auto;
+    width: 100%;
+    min-height: 0;
+    max-height: none;
+    padding: 12px 12px 22px;
+    box-shadow: none;
+  }
+
+  .console-screen-slot .jrpg-dialogue > span {
+    font-size: 10px;
+  }
+
+  .console-controls-slot {
+    flex: 0 0 auto;
+    min-height: 84px;
+  }
+
   .icon-button {
     min-width: 36px;
     min-height: 36px;
@@ -1402,7 +1520,8 @@ kbd {
   }
 
   .dialogue-log {
-    top: 42px;
+    top: auto;
+    bottom: 58px;
     width: 52%;
   }
 }
