@@ -1358,6 +1358,8 @@ kbd {
 
   .touch-controls {
     position: static;
+    flex-wrap: wrap;
+    row-gap: 12px;
     width: 100%;
   }
 
@@ -1367,9 +1369,9 @@ kbd {
   }
 
   .touch-controls button {
-    width: 60px;
-    height: 60px;
-    font-size: 26px;
+    width: 75px;
+    height: 75px;
+    font-size: 30px;
   }
 
   .touch-action button {
@@ -1417,12 +1419,12 @@ kbd {
     top: auto;
     left: auto;
     width: 100%;
-    max-height: 86px;
+    max-height: 150px;
     transform: none;
   }
 
   .console-log-slot .dialogue-log-entries {
-    max-height: 86px;
+    max-height: 150px;
     overflow-y: auto;
   }
 
@@ -1454,12 +1456,20 @@ kbd {
   }
 
   .console-screen-slot .menu-actions .button {
-    min-height: 34px;
+    min-height: 43px;
     font-size: 9px;
   }
 
+  .console-screen-slot .panel .button {
+    min-height: 53px;
+  }
+
+  .console-screen-slot .level-card {
+    min-height: 60px;
+  }
+
   .console-screen-slot .difficulty-switch button {
-    min-height: 30px;
+    min-height: 38px;
     font-size: 7px;
   }
 
@@ -1510,8 +1520,8 @@ kbd {
   }
 
   .icon-button {
-    min-width: 36px;
-    min-height: 36px;
+    min-width: 45px;
+    min-height: 45px;
   }
 }
 
@@ -1528,8 +1538,9 @@ kbd {
   }
 
   .touch-controls button {
-    width: 44px;
-    height: 44px;
+    width: 55px;
+    height: 55px;
+    font-size: 23px;
   }
 
   .dialogue-log,

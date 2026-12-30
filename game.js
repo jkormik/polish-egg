@@ -735,7 +735,7 @@
     if (mobile) ui.dialogueEntries.prepend(entry);
     else ui.dialogueEntries.append(entry);
 
-    const entryLimit = mobile ? 3 : 4;
+    const entryLimit = mobile ? 6 : 4;
     while (ui.dialogueEntries.children.length > entryLimit) {
       if (mobile) ui.dialogueEntries.lastElementChild.remove();
       else ui.dialogueEntries.firstElementChild.remove();
