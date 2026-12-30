@@ -44,6 +44,7 @@
     dialogueLog: document.getElementById("dialogue-log"),
     dialogueEntries: document.getElementById("dialogue-log-entries"),
     breakPrompt: document.getElementById("break-prompt"),
+    backendNametag: document.getElementById("backend-nametag"),
     breakDialogue: document.getElementById("break-dialogue"),
     breakSpeaker: document.getElementById("break-speaker"),
     breakText: document.getElementById("break-text"),
@@ -448,6 +449,7 @@
     ui.result.hidden = true;
     ui.breakDialogue.hidden = true;
     ui.breakPrompt.hidden = true;
+    ui.backendNametag.hidden = true;
   }
 
   function updateMenuLevel() {
@@ -800,6 +802,7 @@
     breakWorldWidth = breakScene.width;
     mode = "breakWalk";
     hideScreens();
+    ui.backendNametag.hidden = false;
     ui.hud.hidden = true;
     ui.dialogueLog.hidden = true;
     ui.touch.hidden = false;
@@ -1844,11 +1847,6 @@
     ctx.restore();
     drawBottle(entity, time);
 
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold 6px 'Courier New', monospace";
-    ctx.textAlign = "center";
-    ctx.fillText("БЭКЕНДЕР", entity.x + entity.w / 2, entity.y - 12);
-    ctx.textAlign = "left";
   }
 
   function drawBackend(entity, time) {
@@ -1877,11 +1875,6 @@
     ctx.restore();
     drawCigarette(entity, time);
 
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold 6px 'Courier New', monospace";
-    ctx.textAlign = "center";
-    ctx.fillText("БЭКЕНДЕР", entity.x + entity.w / 2, entity.y - 12);
-    ctx.textAlign = "left";
   }
 
   function drawBreakScene(time) {
@@ -2010,9 +2003,40 @@
     element.classList.toggle("bubble-below", below);
   }
 
+  function positionBackendNametag() {
+    const element = ui.backendNametag;
+    const inBreak = mode === "breakWalk" || mode === "breakDialogue" || mode === "breakEnd";
+    if (!inBreak || !backend) {
+      element.hidden = true;
+      return;
+    }
+
+    const canvasX = backend.x + backend.w / 2 - camera.x;
+    if (canvasX < -25 || canvasX > WIDTH + 25) {
+      element.hidden = true;
+      return;
+    }
+
+    element.hidden = false;
+    const scaleX = canvas.clientWidth / WIDTH;
+    const scaleY = canvas.clientHeight / HEIGHT;
+    const anchorX = canvasX * scaleX;
+    const width = element.offsetWidth;
+    const height = element.offsetHeight;
+    const left = clamp(anchorX - width / 2, 6, Math.max(6, canvas.clientWidth - width - 6));
+    const preferredTop = backend.y * scaleY - height - Math.max(10, 12 * scaleY);
+    const top = clamp(preferredTop, 6, Math.max(6, canvas.clientHeight - height - 6));
+    const tailX = clamp(anchorX - left, 10, width - 10);
+
+    element.style.left = `${Math.round(left)}px`;
+    element.style.top = `${Math.round(top)}px`;
+    element.style.setProperty("--nametag-tail-x", `${Math.round(tailX)}px`);
+  }
+
   function positionComicBubbles() {
     positionComicSpeech(ui.speech, boss);
     positionComicSpeech(ui.playerSpeech, player);
+    positionBackendNametag();
   }
 
   function render(time) {

@@ -755,6 +755,35 @@ kbd {
   pointer-events: none;
 }
 
+.backend-nametag {
+  position: absolute;
+  z-index: 9;
+  top: 0;
+  left: 0;
+  padding: 5px 8px;
+  border: 2px solid var(--white);
+  background: var(--black);
+  color: var(--white);
+  font-size: clamp(10px, 1.1vw, 13px);
+  font-weight: 700;
+  letter-spacing: 1px;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 2px 2px 0 var(--white);
+  pointer-events: none;
+}
+
+.backend-nametag::after {
+  content: "";
+  position: absolute;
+  bottom: -7px;
+  left: var(--nametag-tail-x, 50%);
+  width: 2px;
+  height: 6px;
+  background: var(--white);
+  transform: translateX(-50%);
+}
+
 .jrpg-dialogue {
   position: absolute;
   z-index: 12;
@@ -776,14 +805,14 @@ kbd {
 }
 
 .jrpg-dialogue > b {
-  position: absolute;
-  top: -12px;
-  left: 12px;
-  padding: 4px 9px;
+  display: inline-block;
+  margin: 0 0 9px;
+  padding: 5px 10px;
   background: var(--white);
   color: var(--black);
-  font-size: clamp(9px, 1vw, 12px);
+  font-size: clamp(10px, 1.2vw, 14px);
   letter-spacing: 1px;
+  line-height: 1;
 }
 
 .jrpg-dialogue > span {
