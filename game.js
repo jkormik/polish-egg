@@ -448,6 +448,7 @@
       facing: 1,
       grounded: true,
       coyote: 0.1,
+      surface: null,
       invulnerable: 0,
       hasLamp: false
     };
@@ -467,6 +468,14 @@
       stun: 0,
       shock: 0,
       fallen: 0,
+      surface: null,
+      routeStart: null,
+      routeGoal: null,
+      routeTimer: 0,
+      nextPlatform: null,
+      jumpTimer: 0,
+      jumpChosen: false,
+      jumpIntent: false,
       role: "boss",
       speechCountdown: 0,
       phraseIndex: 0
@@ -1257,6 +1266,7 @@
           entity.y = platform.y - entity.h;
           entity.vy = 0;
           entity.grounded = true;
+          entity.surface = platform;
           break;
         }
       }
@@ -1328,6 +1338,113 @@
     );
   }
 
+  function getStandingPlatform(entity) {
+    const bottom = entity.y + entity.h;
+    return platforms.find((platform) =>
+      entity.x + entity.w > platform.x + 1 && entity.x < platform.x + platform.w - 1 &&
+      Math.abs(bottom - platform.y) < 3
+    ) || null;
+  }
+
+  function platformGap(a, b) {
+    if (b.x >= a.x + a.w) return b.x - (a.x + a.w);
+    if (a.x >= b.x + b.w) return a.x - (b.x + b.w);
+    return 0;
+  }
+
+  function entityPlatformGap(entity, platform) {
+    if (entity.x + entity.w <= platform.x) return platform.x - entity.x - entity.w;
+    if (entity.x >= platform.x + platform.w) return entity.x - platform.x - platform.w;
+    return 0;
+  }
+
+  // The graph uses the same jump limits as the level validator.
+  function canTraversePlatforms(from, to) {
+    if (from === to) return false;
+    const rise = from.y - to.y;
+    const gap = platformGap(from, to);
+    const maximumGap = from.ground && to.ground ? 62 : 55;
+    if (rise >= -2 && rise <= 46 && gap <= maximumGap) return true;
+    const drop = to.y - from.y;
+    return drop > 2 && drop <= 170 && gap <= 70;
+  }
+
+  function findPlatformRoute(start, goal) {
+    if (!start || !goal || start === goal) return [];
+    const queue = [start];
+    const previous = new Map([[start, null]]);
+
+    for (let cursor = 0; cursor < queue.length; cursor += 1) {
+      const current = queue[cursor];
+      for (const candidate of platforms) {
+        if (previous.has(candidate) || !canTraversePlatforms(current, candidate)) continue;
+        previous.set(candidate, current);
+        if (candidate === goal) {
+          const route = [goal];
+          let step = current;
+          while (step) {
+            route.unshift(step);
+            step = previous.get(step);
+          }
+          return route;
+        }
+        queue.push(candidate);
+      }
+    }
+    return [];
+  }
+
+  function updateHunterRoute(hunter, dt) {
+    hunter.routeTimer -= dt;
+    const currentSurface = hunter.grounded ? getStandingPlatform(hunter) || hunter.surface : hunter.surface;
+    const playerSurface = player.grounded ? getStandingPlatform(player) || player.surface : player.surface;
+
+    if (hunter.routeTimer > 0 && hunter.routeStart === currentSurface && hunter.routeGoal === playerSurface) return;
+
+    hunter.routeStart = currentSurface;
+    hunter.routeGoal = playerSurface;
+    hunter.routeTimer = 0.18;
+    hunter.nextPlatform = null;
+
+    if (!currentSurface || !playerSurface || currentSurface === playerSurface) return;
+    const route = findPlatformRoute(currentSurface, playerSurface);
+    if (route.length > 1) hunter.nextPlatform = route[1];
+  }
+
+  function getPlatformTargetX(hunter, platform) {
+    const minimum = Math.max(0, platform.x + 3);
+    const maximum = Math.max(minimum, Math.min(worldWidth - hunter.w, platform.x + platform.w - hunter.w - 3));
+    const source = hunter.routeStart;
+    const isOverlappingDrop = source && platform.y > source.y + 2 && platformGap(source, platform) === 0;
+
+    if (isOverlappingDrop) {
+      const leftExit = source.x - hunter.w - 3;
+      const rightExit = source.x + source.w + 3;
+      const candidates = [];
+      if (leftExit >= minimum && leftExit <= maximum) candidates.push(leftExit);
+      if (rightExit >= minimum && rightExit <= maximum) candidates.push(rightExit);
+      if (candidates.length > 0) {
+        return candidates.reduce((best, candidate) =>
+          Math.abs(candidate - player.x) < Math.abs(best - player.x) ? candidate : best
+        );
+      }
+    }
+    return clamp(player.x, minimum, maximum);
+  }
+
+  function resetJumpDecision(hunter) {
+    hunter.jumpTimer = 0;
+    hunter.jumpChosen = false;
+    hunter.jumpIntent = false;
+  }
+
+  function jumpHunter(hunter) {
+    hunter.vy = -JUMP_SPEED * 0.97;
+    hunter.grounded = false;
+    hunter.coyote = 0;
+    resetJumpDecision(hunter);
+  }
+
   function respawnHunter(hunter) {
     const behind = player.facing >= 0 ? -1 : 1;
     const roleDistance = hunter.role === "designer" ? 25 : hunter.role === "logistic" ? 50 : 0;
@@ -1350,6 +1467,10 @@
     hunter.vy = 0;
     hunter.grounded = true;
     hunter.fallen = 0;
+    hunter.surface = surface;
+    hunter.routeTimer = 0;
+    hunter.nextPlatform = null;
+    resetJumpDecision(hunter);
   }
 
   function updateHunter(hunter, dt) {
@@ -1357,10 +1478,15 @@
       hunter.stun = Math.max(0, hunter.stun - dt);
       hunter.shock = Math.max(0, hunter.shock - dt);
       hunter.vx = approach(hunter.vx, 0, 1100 * dt);
+      hunter.routeTimer = 0;
+      resetJumpDecision(hunter);
       moveWithPlatforms(hunter, dt);
     } else {
+      if (hunter.grounded) hunter.coyote = 0.11;
+      else hunter.coyote = Math.max(0, hunter.coyote - dt);
+      updateHunterRoute(hunter, dt);
       const dx = player.x - hunter.x;
-      const direction = dx >= 0 ? 1 : -1;
+      const playerDirection = dx >= 0 ? 1 : -1;
       const distance = Math.abs(dx);
       const roleBoost = hunter.role === "designer" ? 2 : hunter.role === "logistic" ? -2 : 0;
       let speed = (player.hasLamp ? 101 : 84) + Math.min(12, currentLevel * 0.55) + roleBoost;
@@ -1368,18 +1494,49 @@
       if (distance > 400) speed = 124 + roleBoost;
       speed *= HUNTER_SPEED_SCALE;
 
-      hunter.facing = direction;
+      let direction = playerDirection;
+      if (hunter.nextPlatform) {
+        const targetX = getPlatformTargetX(hunter, hunter.nextPlatform);
+        const targetDistance = targetX - hunter.x;
+        direction = Math.abs(targetDistance) > 4 ? Math.sign(targetDistance) : 0;
+      }
+      if (hunter.nextPlatform && hunter.jumpChosen && !hunter.jumpIntent) direction = playerDirection;
+
+      hunter.facing = direction || playerDirection;
       hunter.vx = approach(hunter.vx, direction * speed, (hunter.grounded ? 650 : 360) * dt);
 
       if (hunter.grounded) {
         const playerIsAbove = player.y + player.h < hunter.y + hunter.h - 13;
-        const shouldJumpGap = !hasSupportAhead(hunter, direction);
         const closeEnoughToJump = distance < 150;
-        if ((playerIsAbove && closeEnoughToJump) || shouldJumpGap) {
-          hunter.vy = -JUMP_SPEED * 0.97;
-          hunter.grounded = false;
+        const platformInJumpRange = hunter.nextPlatform && hunter.nextPlatform.y <= hunter.routeStart.y + 2 && (
+          entityPlatformGap(hunter, hunter.nextPlatform) === 0 || entityPlatformGap(hunter, hunter.nextPlatform) <= 18
+        );
+        const optionalJump = platformInJumpRange || (!hunter.nextPlatform && playerIsAbove && closeEnoughToJump);
+
+        if (optionalJump) {
+          // A rejected jump becomes a short horizontal chase instead.
+          if (!hunter.jumpChosen) {
+            hunter.jumpChosen = true;
+            hunter.jumpIntent = Math.random() < 0.62;
+            hunter.jumpTimer = 0.15 + Math.random() * 0.4;
+          }
+          hunter.jumpTimer -= dt;
+          if (hunter.jumpTimer <= 0) {
+            if (hunter.jumpIntent) jumpHunter(hunter);
+            else resetJumpDecision(hunter);
+          }
+        } else {
+          resetJumpDecision(hunter);
         }
+      } else {
+        resetJumpDecision(hunter);
       }
+
+      const intentionalDrop = hunter.nextPlatform && hunter.nextPlatform.y > hunter.routeStart.y + 2 &&
+        platformGap(hunter.routeStart, hunter.nextPlatform) === 0;
+      const shouldJumpGap = !intentionalDrop && hunter.coyote > 0 && direction !== 0 &&
+        !getStandingPlatform(hunter) && !hasSupportAhead(hunter, direction);
+      if (shouldJumpGap) jumpHunter(hunter);
 
       moveWithPlatforms(hunter, dt);
     }
@@ -1389,7 +1546,7 @@
       respawnHunter(hunter);
     }
 
-    if (Math.abs(player.x - hunter.x) > 650) respawnHunter(hunter);
+    if (Math.abs(player.x - hunter.x) > 650 && !hunter.nextPlatform) respawnHunter(hunter);
 
     if (player.invulnerable <= 0 && overlaps(player, hunter, 2)) {
       openGuess(hunter);
