@@ -52,6 +52,8 @@
   let platforms = [];
   let door = { x: 1450, y: 184, w: 32, h: 48 };
   let lamp = { x: 1118, y: 108, w: 18, h: 26, taken: false };
+  let playerSpawn = { x: 62, y: FLOOR_Y - 22 };
+  let bossSpawn = { x: 20, y: FLOOR_Y - 19 };
 
   const phrases = [
     "КАК ЖЕ ТЫ ПЛОХО РАБОТАЕШЬ",
@@ -201,18 +203,33 @@
       taken: false
     };
 
+    const exitPlatform = definition.doorPlatform === undefined ? null : ledges[definition.doorPlatform];
     door = {
-      x: definition.doorX ?? worldWidth - 110,
-      y: FLOOR_Y - 48,
+      x: exitPlatform
+        ? Math.round(exitPlatform.x + (definition.doorOffset ?? (exitPlatform.w - 32) / 2))
+        : definition.doorX ?? worldWidth - 110,
+      y: exitPlatform ? exitPlatform.y - 48 : FLOOR_Y - 48,
       w: 32,
       h: 48
+    };
+
+    const startPlatform = definition.spawnPlatform === undefined ? null : ledges[definition.spawnPlatform];
+    playerSpawn = {
+      x: definition.spawn ?? (startPlatform ? startPlatform.x + 20 : 62),
+      y: startPlatform ? startPlatform.y - 22 : FLOOR_Y - 22
+    };
+
+    const bossPlatform = definition.bossPlatform === undefined ? null : ledges[definition.bossPlatform];
+    bossSpawn = {
+      x: definition.bossX ?? (bossPlatform ? bossPlatform.x + 8 : 20),
+      y: bossPlatform ? bossPlatform.y - 19 : FLOOR_Y - 19
     };
   }
 
   function makePlayer() {
     return {
-      x: LEVELS[currentLevel]?.spawn ?? 62,
-      y: FLOOR_Y - 22,
+      x: playerSpawn.x,
+      y: playerSpawn.y,
       w: 12,
       h: 22,
       vx: 0,
@@ -227,8 +244,8 @@
 
   function makeBoss() {
     return {
-      x: LEVELS[currentLevel]?.bossX ?? 20,
-      y: FLOOR_Y - 19,
+      x: bossSpawn.x,
+      y: bossSpawn.y,
       w: 12,
       h: 19,
       vx: 0,
@@ -353,7 +370,7 @@
     boss = makeBoss();
     eggs = [];
     particles = [];
-    camera.x = 0;
+    camera.x = clamp(playerSpawn.x - WIDTH * 0.4, 0, worldWidth - WIDTH);
     elapsed = 0;
     eggCooldown = 0;
     shake = 0;
@@ -423,7 +440,10 @@
   function updateHud() {
     if (!player) return;
     ui.hudLevel.textContent = `${String(currentLevel + 1).padStart(2, "0")} / ${LEVELS[currentLevel].name}`;
-    ui.objective.textContent = player.hasLamp ? "ОТНЕСИ СВЕТИЛЬНИК К ВЫХОДУ" : "НАЙДИ СВЕТИЛЬНИК";
+    const exitIsBehind = door.x < lamp.x;
+    ui.objective.textContent = player.hasLamp
+      ? exitIsBehind ? "ВЕРНИСЬ СО СВЕТИЛЬНИКОМ К ВЫХОДУ" : "ОТНЕСИ СВЕТИЛЬНИК К ВЫХОДУ"
+      : "НАЙДИ СВЕТИЛЬНИК";
     const readiness = 1 - clamp(eggCooldown / EGG_COOLDOWN, 0, 1);
     ui.eggProgress.style.width = `${Math.round(readiness * 100)}%`;
     ui.eggStatus.textContent = readiness >= 1 ? "ГОТОВО" : "ЖДИ...";
