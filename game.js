@@ -175,6 +175,7 @@
   ];
 
   const KIROV_DIALOGUE = [
+    { speaker: "ТЫ", text: "Зачем ты мне все это рассказываешь?" },
     { speaker: "БЭКЕНДЕР", text: "Один актер вложил 30 миллионов долларов из собственных средств в историю Христа, и фильм собрал 610 миллионов долларов. Его состояние достигло примерно 850 миллионов долларов." },
     { speaker: "БЭКЕНДЕР", text: "Затем его жена, с которой он прожил 31 год, забрала 425 миллионов долларов — половину всего, — потому что не было брачного договора." },
     { speaker: "БЭКЕНДЕР", text: "Его подруге предлагали 15 миллионов долларов, чтобы она сохранила их записи в секрете. Записи утекли, и она в итоге получила 250 тысяч долларов." },
@@ -193,10 +194,27 @@
     { speaker: "ТЫ", text: "Да уж, все это слишком сложно." }
   ];
 
+  const OFFICE_DIALOGUE = [
+    { speaker: "ЗАГАДОЧНЫЙ РУКОВОДИТЕЛЬ", text: "Мой товарищ. Он в 90-ых был в банде местного Прокопа бойцом убийцей. Он увозил людей в лес на верёвке и закапывал их там, за что и отсидел 15 лет. И вот вышел." },
+    { speaker: "ТЫ", text: "Так?" },
+    { speaker: "ЗАГАДОЧНЫЙ РУКОВОДИТЕЛЬ", text: "В 2021 году приехал в МСК по делам и жил у меня неделю." },
+    { speaker: "ТЫ", text: "От меня что требуется?" },
+    { speaker: "ЗАГАДОЧНЫЙ РУКОВОДИТЕЛЬ", text: "Так вот я вам официально заявляю, что сознание этого человека сейчас на уровне 16–18 лет. Раньше было ещё меньше." },
+    { speaker: "ЗАГАДОЧНЫЙ РУКОВОДИТЕЛЬ", text: "Если с ним обращаться по-человечески, то он ведётся себя как обычный подросток." },
+    { speaker: "ТЫ", text: "Ну и не общайся с ним." },
+    { speaker: "ЗАГАДОЧНЫЙ РУКОВОДИТЕЛЬ", text: "Может кто помнит мой прикид в 2021 году?" },
+    { speaker: "ЗАГАДОЧНЫЙ РУКОВОДИТЕЛЬ", text: "Тут я его нарядил во свои шмотки, и мы гуляли с ним по Москве." },
+    { speaker: "ЗАГАДОЧНЫЙ РУКОВОДИТЕЛЬ", text: "Для него это настолько сильное событие в жизни, что он до сих пор держит эту фотографию своей аватаркой в ВК." },
+    { speaker: "ЗАГАДОЧНЫЙ РУКОВОДИТЕЛЬ", text: "Он буквально не умеет жить сам, и ему нужна помощь взрослых людей." },
+    { speaker: "ЗАГАДОЧНЫЙ РУКОВОДИТЕЛЬ", text: "А если этим взрослыми становятся какие-то черти, типа Коломойского или нашего Прокопа, то они будут творить что угодно." },
+    { speaker: "ТЫ", text: "Ладно, я пошел, все равно ничего не понимаю." }
+  ];
+
   const BREAK_SCENES = {
     park: {
       id: "park",
       title: "ПЕРЕРЫВ / ПАРК",
+      characterName: "БЭКЕНДЕР",
       width: 800,
       backendX: 640,
       nextLevel: 1,
@@ -206,11 +224,22 @@
     kirov: {
       id: "kirov",
       title: "КИРОВ / НАБЕРЕЖНАЯ",
+      characterName: "БЭКЕНДЕР",
       width: 920,
       backendX: 750,
       nextLevel: 4,
       prop: "bottle",
       dialogue: KIROV_DIALOGUE
+    },
+    office: {
+      id: "office",
+      title: "ОФИС / ТЕННИС",
+      characterName: "ЗАГАДОЧНЫЙ РУКОВОДИТЕЛЬ",
+      width: 820,
+      backendX: 650,
+      nextLevel: 11,
+      prop: "racket",
+      dialogue: OFFICE_DIALOGUE
     }
   };
 
@@ -745,7 +774,9 @@
           ? "ПЕРЕРЫВ В ПАРКЕ →"
           : currentLevel === 3
             ? "ПЕРЕРЫВ: КИРОВ →"
-            : `УРОВЕНЬ ${String(currentLevel + 2).padStart(2, "0")} →`;
+            : currentLevel === 10
+              ? "ПЕРЕРЫВ: ОФИС →"
+              : `УРОВЕНЬ ${String(currentLevel + 2).padStart(2, "0")} →`;
       }
       playSound("win");
       spawnParticles(door.x + door.w / 2, door.y + 10, 35, 170);
@@ -776,7 +807,7 @@
 
     if (touchMode === "breakWalk") {
       jumpButton.innerHTML = "E<small>ГОВОРИТЬ</small>";
-      jumpButton.setAttribute("aria-label", "Поговорить с бэкендером");
+      jumpButton.setAttribute("aria-label", `Поговорить с персонажем: ${breakScene.characterName}`);
       throwButton.hidden = true;
     } else if (touchMode === "breakDialogue") {
       jumpButton.innerHTML = "→<small>ДАЛЕЕ</small>";
@@ -802,6 +833,7 @@
     breakWorldWidth = breakScene.width;
     mode = "breakWalk";
     hideScreens();
+    ui.backendNametag.textContent = breakScene.characterName;
     ui.backendNametag.hidden = false;
     ui.hud.hidden = true;
     ui.dialogueLog.hidden = true;
@@ -820,9 +852,10 @@
       facing: 1,
       grounded: true,
       invulnerable: 0,
-      hasLamp: true,
+      hasLamp: breakScene.id !== "office",
       smoking: false,
-      drinking: false
+      drinking: false,
+      playing: false
     };
     backend = {
       x: breakScene.backendX,
@@ -838,13 +871,14 @@
     breakTime = 0;
     camera.x = 0;
     setTouchMode(mode);
-    showBreakPrompt("ИДИ ВПРАВО. ЗДЕСЬ МОЖНО НЕ БЕЖАТЬ.", 3.5);
+    showBreakPrompt("БЕГИ ВПРАВО. ДАЖЕ НА ПЕРЕРЫВЕ НЕ ОСТАНАВЛИВАЙСЯ.", 3.5);
     playSound("start");
   }
 
   function startNextStage() {
     if (currentLevel === 0) startBreak("park");
     else if (currentLevel === 3) startBreak("kirov");
+    else if (currentLevel === 10) startBreak("office");
     else startGame(currentLevel + 1);
   }
 
@@ -859,9 +893,14 @@
   function startBreakConversation() {
     if (mode !== "breakWalk") return;
     const distance = Math.abs(breakPlayer.x - backend.x);
-    const interactionRange = breakScene.id === "kirov" ? 110 : 65;
+    const interactionRange = breakScene.id === "office" ? 170 : breakScene.id === "kirov" ? 110 : 65;
     if (distance > interactionRange) {
-      showBreakPrompt(breakScene.id === "kirov" ? "ПОДОЙДИ К ЧЕЛОВЕКУ ЗА СТОЛИКОМ СПРАВА." : "ПОДОЙДИ К КУРЯЩЕМУ ЧЕЛОВЕКУ СПРАВА.", 2);
+      const prompt = breakScene.id === "office"
+        ? "ПОДОЙДИ К ТЕННИСНОМУ СТОЛУ СПРАВА."
+        : breakScene.id === "kirov"
+          ? "ПОДОЙДИ К ЧЕЛОВЕКУ ЗА СТОЛИКОМ СПРАВА."
+          : "ПОДОЙДИ К КУРЯЩЕМУ ЧЕЛОВЕКУ СПРАВА.";
+      showBreakPrompt(prompt, 2);
       return;
     }
 
@@ -869,7 +908,9 @@
     breakPlayer.vx = 0;
     breakPlayer.smoking = breakScene.prop === "cigarette";
     breakPlayer.drinking = breakScene.prop === "bottle";
-    if (breakScene.id === "kirov") breakPlayer.x = Math.min(breakPlayer.x, backend.x - 95);
+    breakPlayer.playing = breakScene.id === "office";
+    if (breakScene.id === "office") breakPlayer.x = backend.x - 160;
+    else if (breakScene.id === "kirov") breakPlayer.x = Math.min(breakPlayer.x, backend.x - 95);
     breakPlayer.facing = 1;
     breakDialogueIndex = 0;
     ui.breakPrompt.hidden = true;
@@ -884,6 +925,7 @@
     breakEndTimer = 0;
     breakPlayer.smoking = false;
     breakPlayer.drinking = false;
+    breakPlayer.playing = false;
     breakPlayer.vx = 0;
     ui.breakDialogue.hidden = true;
     ui.breakPrompt.hidden = true;
@@ -916,7 +958,7 @@
 
     if (mode === "breakWalk") {
       const direction = Number(input.right) - Number(input.left);
-      breakPlayer.vx = approach(breakPlayer.vx, direction * 48, 260 * dt);
+      breakPlayer.vx = approach(breakPlayer.vx, direction * 96, 500 * dt);
       if (direction !== 0) breakPlayer.facing = direction;
       breakPlayer.x = clamp(breakPlayer.x + breakPlayer.vx * dt, 20, breakWorldWidth - 30);
 
@@ -924,7 +966,7 @@
         breakPromptTimer -= dt;
         if (breakPromptTimer <= 0) ui.breakPrompt.hidden = true;
       } else {
-        const nearBackend = Math.abs(breakPlayer.x - backend.x) <= (breakScene.id === "kirov" ? 110 : 65);
+        const nearBackend = Math.abs(breakPlayer.x - backend.x) <= (breakScene.id === "office" ? 170 : breakScene.id === "kirov" ? 110 : 65);
         ui.breakPrompt.hidden = !nearBackend;
         if (nearBackend) ui.breakPrompt.textContent = "E / SPACE — ПОГОВОРИТЬ";
       }
@@ -937,7 +979,7 @@
         thrownObject.x += thrownObject.vx * dt;
         thrownObject.y += thrownObject.vy * dt;
         thrownObject.angle += dt * 8;
-        const groundOffset = thrownObject.type === "bottle" ? 8 : 3;
+        const groundOffset = thrownObject.type === "bottle" ? 8 : thrownObject.type === "racket" ? 5 : 3;
         if (thrownObject.y >= BREAK_GROUND_Y - groundOffset) {
           thrownObject.y = BREAK_GROUND_Y - groundOffset;
           thrownObject.vx = 0;
@@ -945,7 +987,7 @@
         }
       }
       if (breakEndTimer > 0.4) {
-        breakPlayer.vx = 44;
+        breakPlayer.vx = 88;
         breakPlayer.x = clamp(breakPlayer.x + breakPlayer.vx * dt, 20, breakWorldWidth - 20);
       }
       if (breakEndTimer >= 2) {
@@ -1877,15 +1919,69 @@
 
   }
 
+  function drawRacket(entity, time) {
+    const direction = entity.facing || 1;
+    const x = direction > 0 ? entity.x + entity.w + 6 : entity.x - 6;
+    const y = entity.y + 9 + Math.sin(time * 5) * 3;
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.rotate(direction * 0.35 + Math.sin(time * 5) * 0.2);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(-1, 2, 2, 7);
+    ctx.fillRect(-5, -5, 10, 8);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(-3, -3, 6, 4);
+    ctx.restore();
+  }
+
+  function drawTableTennisTable(x, y, width = 110) {
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(x, y, width, 3);
+    ctx.fillRect(x + 8, y + 3, 3, BREAK_GROUND_Y - y - 3);
+    ctx.fillRect(x + width - 11, y + 3, 3, BREAK_GROUND_Y - y - 3);
+    ctx.fillRect(x + 3, BREAK_GROUND_Y - 2, 14, 2);
+    ctx.fillRect(x + width - 17, BREAK_GROUND_Y - 2, 14, 2);
+    ctx.fillRect(x + width / 2 - 1, y - 17, 2, 17);
+    for (let lineY = y - 15; lineY < y; lineY += 4) {
+      ctx.fillRect(x + width / 2 - 8, lineY, 16, 1);
+    }
+    ctx.fillRect(x + width / 2 - 8, y - 17, 16, 1);
+  }
+
+  function drawOfficeBackground() {
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 164, breakWorldWidth, 1);
+    for (let x = 30; x < breakWorldWidth; x += 155) {
+      ctx.fillRect(x, 36, 72, 3);
+      ctx.fillRect(x + 33, 39, 3, 5);
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 0.5, 64.5, 112, 82);
+      ctx.fillRect(x + 56, 65, 2, 81);
+      ctx.fillRect(x + 1, 104, 110, 1);
+      ctx.fillStyle = "#000";
+      ctx.fillRect(x + 5, 70, 45, 29);
+      ctx.fillRect(x + 63, 70, 43, 29);
+      ctx.fillStyle = "#fff";
+      for (let wx = x + 10; wx < x + 100; wx += 17) {
+        ctx.fillRect(wx, 76, 3, 8);
+        ctx.fillRect(wx + 3, 119, 5, 2);
+      }
+    }
+  }
+
   function drawBreakScene(time) {
     const isKirov = breakScene.id === "kirov";
+    const isOffice = breakScene.id === "office";
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
     ctx.fillStyle = "#fff";
-    for (let i = 0; i < 22; i += 1) {
-      const x = (i * 67 + 21) % WIDTH;
-      const y = 20 + (i * 29) % 85;
-      ctx.fillRect(x, y, i % 4 === 0 ? 2 : 1, 1);
+    if (!isOffice) {
+      for (let i = 0; i < 22; i += 1) {
+        const x = (i * 67 + 21) % WIDTH;
+        const y = 20 + (i * 29) % 85;
+        ctx.fillRect(x, y, i % 4 === 0 ? 2 : 1, 1);
+      }
     }
 
     if (isKirov) {
@@ -1901,12 +1997,14 @@
       ctx.fillRect(0, 197, WIDTH, 1);
     }
 
-    ctx.save();
-    ctx.translate(-Math.floor(camera.x * 0.2), 0);
-    for (let x = 15; x < breakWorldWidth + 300; x += isKirov ? 145 : 105) {
-      drawTree(x, 220, isKirov ? 0.45 : 0.55 + (x % 3) * 0.05);
+    if (!isOffice) {
+      ctx.save();
+      ctx.translate(-Math.floor(camera.x * 0.2), 0);
+      for (let x = 15; x < breakWorldWidth + 300; x += isKirov ? 145 : 105) {
+        drawTree(x, 220, isKirov ? 0.45 : 0.55 + (x % 3) * 0.05);
+      }
+      ctx.restore();
     }
-    ctx.restore();
 
     ctx.save();
     ctx.translate(-Math.floor(camera.x), 0);
@@ -1917,13 +2015,17 @@
       ctx.fillRect(x + 5, BREAK_GROUND_Y - 4, 1, 3);
       ctx.fillRect(x + 12, BREAK_GROUND_Y + 13, 2, 1);
     }
+    if (isOffice) {
+      drawOfficeBackground();
+      for (let x = 0; x < breakWorldWidth; x += 32) ctx.fillRect(x, BREAK_GROUND_Y + 10, 1, 12);
+    }
 
     if (isKirov) {
       drawTree(105, BREAK_GROUND_Y, 0.85);
       drawTree(340, BREAK_GROUND_Y, 1.02);
       drawTree(755, BREAK_GROUND_Y, 1.2);
       drawTree(900, BREAK_GROUND_Y, 0.72);
-    } else {
+    } else if (!isOffice) {
       drawTree(90, BREAK_GROUND_Y, 0.9);
       drawTree(285, BREAK_GROUND_Y, 1.05);
       drawTree(455, BREAK_GROUND_Y, 0.82);
@@ -1931,16 +2033,49 @@
       drawTree(785, BREAK_GROUND_Y, 0.75);
     }
 
-    if (backend && isKirov) {
+    if (backend && isOffice) {
+      const tableX = backend.x - 130;
+      const tableY = 211;
+      const playing = breakPlayer?.playing;
+      drawTableTennisTable(tableX, tableY);
+      const manager = {
+        ...backend,
+        y: backend.y - (playing ? Math.abs(Math.sin(time * 5)) * 2 : 0),
+        vx: playing ? 65 : 0,
+        grounded: true,
+        stun: 0
+      };
+      drawBoss(manager, time);
+      if (playing) drawRacket(manager, time);
+    } else if (backend && isKirov) {
       drawTable(backend.x - 62, 210);
       drawSeatedBackend(backend, time);
     } else if (backend) {
       drawBackend(backend, time);
     }
     if (breakPlayer) {
-      drawPlayer(breakPlayer, time * 0.55, true);
+      const playing = isOffice && breakPlayer.playing;
+      const renderPlayer = playing
+        ? {
+            ...breakPlayer,
+            x: breakPlayer.x + Math.sin(time * 5) * 3,
+            y: breakPlayer.y - Math.abs(Math.cos(time * 5)) * 2,
+            vx: 70
+          }
+        : breakPlayer;
+      drawPlayer(renderPlayer, time, breakPlayer.hasLamp);
       if (breakPlayer.smoking) drawCigarette(breakPlayer, time);
       if (breakPlayer.drinking) drawBottle(breakPlayer, time);
+      if (playing) {
+        drawRacket(renderPlayer, time + 0.4);
+        const tableX = backend.x - 130;
+        const phase = (time * 1.1) % 2;
+        const progress = phase <= 1 ? phase : 2 - phase;
+        const ballX = tableX + 6 + progress * 98;
+        const ballY = 207 - Math.sin(progress * Math.PI) * 27;
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(Math.round(ballX), Math.round(ballY), 3, 3);
+      }
     }
 
     if (thrownObject) {
@@ -1955,6 +2090,11 @@
         ctx.fillRect(-1, -3, 3, 6);
         ctx.fillStyle = "#fff";
         ctx.fillRect(-3, 0, 6, 2);
+      } else if (thrownObject.type === "racket") {
+        ctx.fillRect(-1, 1, 2, 8);
+        ctx.fillRect(-5, -6, 10, 8);
+        ctx.fillStyle = "#000";
+        ctx.fillRect(-3, -4, 6, 4);
       } else {
         ctx.fillRect(-3, -1, 6, 2);
         ctx.fillStyle = "#000";
