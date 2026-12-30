@@ -96,7 +96,7 @@
 
     // 15. Climb the central tower. The floor door waits directly below it.
     level("ЛАНДШАФТ ФИЗКУЛЬТУРА", 1300, [],
-      [[520, 194, 110], [680, 166, 110], [520, 138, 110], [680, 110, 110], [520, 82, 110], [330, 194, 90]],
+      [[500, 194, 150], [630, 166, 150], [500, 138, 150], [630, 110, 150], [500, 82, 150], [330, 194, 90]],
       4, { doorX: 600, spawn: 620, bossX: 680, route: [0, 1, 2, 3, 4], exitRoute: [3, 2, 1, 0] }),
 
     // 16. Start at the far right. Climb leftwards and drop to the central door.
