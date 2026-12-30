@@ -116,6 +116,14 @@
 
       <div class="toast" id="toast" role="status" hidden></div>
 
+      <div class="break-prompt" id="break-prompt" role="status" hidden></div>
+
+      <button class="jrpg-dialogue" id="break-dialogue" type="button" hidden aria-label="Продолжить диалог">
+        <b id="break-speaker">БЭКЕНДЕР</b>
+        <span id="break-text"></span>
+        <small>ДАЛЕЕ →</small>
+      </button>
+
       <section class="screen panel-screen shade" id="pause-screen" hidden aria-labelledby="pause-title">
         <div class="panel compact-panel">
           <p class="eyebrow">СМЕНА ПРИОСТАНОВЛЕНА</p>
@@ -173,8 +181,8 @@
           <button type="button" data-action="right" aria-label="Бежать вправо">→</button>
         </div>
         <div class="touch-action">
-          <button type="button" data-action="jump" aria-label="Прыгнуть">↑<small>ПРЫЖОК</small></button>
-          <button type="button" data-action="throw" aria-label="Бросить яйцо">●<small>ЯЙЦО</small></button>
+          <button type="button" id="touch-jump-button" data-action="jump" aria-label="Прыгнуть">↑<small>ПРЫЖОК</small></button>
+          <button type="button" id="touch-throw-button" data-action="throw" aria-label="Бросить яйцо">●<small>ЯЙЦО</small></button>
         </div>
       </div>
     </div>

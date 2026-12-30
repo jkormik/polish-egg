@@ -43,6 +43,10 @@
     playerSpeechText: document.getElementById("player-speech-text"),
     dialogueLog: document.getElementById("dialogue-log"),
     dialogueEntries: document.getElementById("dialogue-log-entries"),
+    breakPrompt: document.getElementById("break-prompt"),
+    breakDialogue: document.getElementById("break-dialogue"),
+    breakSpeaker: document.getElementById("break-speaker"),
+    breakText: document.getElementById("break-text"),
     toast: document.getElementById("toast"),
     sound: document.getElementById("sound-button"),
     resultEyebrow: document.getElementById("result-eyebrow"),
@@ -155,6 +159,20 @@
     }
   ];
 
+  const BREAK_WORLD_WIDTH = 800;
+  const BREAK_GROUND_Y = 232;
+  const BREAK_DIALOGUE = [
+    { speaker: "ТЫ", text: "Да, и чего мне с этим светильником теперь делать?" },
+    { speaker: "БЭКЕНДЕР", text: "Моё предположение. Нет ни каких параллельных реальностей. Все эти серии — это цикл бесконечного нарциссического бреда Рика Санчеса." },
+    { speaker: "БЭКЕНДЕР", text: "Рик в коме после того, как из-за его эксперимента в гараже погибла его жена. Нет ни какого Морти, не Бет и Самер, ни Джери. Только проекции его субличностей." },
+    { speaker: "БЭКЕНДЕР", text: "И в каждой серии он создаёт новую бредовую реальность, в которой он строить проекции и обыгрывает самооправдывающие и отвлекающие от реальной реальности сценки." },
+    { speaker: "БЭКЕНДЕР", text: "Поэтому в каждой серии Рик как бы заново в белом халате. И вот прокол с собаками: для него это третьестепенная деталь, и он просто забыл про неё." },
+    { speaker: "БЭКЕНДЕР", text: "В принципе нет ни каких параллельных реальностей, как и нет ни каких лазеров из рук и «самогоумного человека во вселенной»." },
+    { speaker: "БЭКЕНДЕР", text: "Это просто спятивший мозг Рика зациклился. А Рик в виде овоща находится в психушке и непрерывно бредит, чтобы не чувствовать вины." },
+    { speaker: "БЭКЕНДЕР", text: "Он серет под себя и бормочет что-то типа «Вабба-лабба-даб-даб». И начиная с 3 сезона с Риком начинает работать психолог. Рик потихоньку начинает восстанавливаться." },
+    { speaker: "ТЫ", text: "Даааа, понятно." }
+  ];
+
   const input = {
     left: false,
     right: false,
@@ -212,6 +230,13 @@
   let muted = false;
   let audioContext = null;
   let stats = { throws: 0, escapes: 0 };
+  let breakPlayer = null;
+  let backend = null;
+  let cigaretteButt = null;
+  let breakDialogueIndex = 0;
+  let breakEndTimer = 0;
+  let breakPromptTimer = 0;
+  let breakTime = 0;
 
   function loadProgress() {
     try {
@@ -380,6 +405,8 @@
     ui.pause.hidden = true;
     ui.guess.hidden = true;
     ui.result.hidden = true;
+    ui.breakDialogue.hidden = true;
+    ui.breakPrompt.hidden = true;
   }
 
   function updateMenuLevel() {
@@ -491,6 +518,7 @@
     buildLevel(currentLevel);
     resetLevel();
     hideScreens();
+    setTouchMode("gameplay");
     mode = "playing";
     ui.hud.hidden = false;
     ui.dialogueLog.hidden = false;
@@ -670,7 +698,9 @@
       ui.resultDescription.textContent = isFinalLevel ? "Все светильники спасены. Ультрабосс остался без итогов недели." : "Ты вышел. Ультрабосс остался в темноте.";
       ui.nextLevel.hidden = isFinalLevel;
       if (!isFinalLevel) {
-        ui.nextLevel.textContent = `УРОВЕНЬ ${String(currentLevel + 2).padStart(2, "0")} →`;
+        ui.nextLevel.textContent = currentLevel === 0
+          ? "ПЕРЕРЫВ В ПАРКЕ →"
+          : `УРОВЕНЬ ${String(currentLevel + 2).padStart(2, "0")} →`;
       }
       playSound("win");
       spawnParticles(door.x + door.w / 2, door.y + 10, 35, 170);
@@ -690,6 +720,178 @@
     ui.statTime.textContent = formatTime(elapsed);
     ui.statEggs.textContent = String(stats.throws);
     ui.statEscapes.textContent = String(stats.escapes);
+  }
+
+  function setTouchMode(touchMode) {
+    const jumpButton = document.getElementById("touch-jump-button");
+    const throwButton = document.getElementById("touch-throw-button");
+
+    jumpButton.hidden = false;
+    throwButton.hidden = false;
+
+    if (touchMode === "breakWalk") {
+      jumpButton.innerHTML = "E<small>ГОВОРИТЬ</small>";
+      jumpButton.setAttribute("aria-label", "Поговорить с бэкендером");
+      throwButton.hidden = true;
+    } else if (touchMode === "breakDialogue") {
+      jumpButton.innerHTML = "→<small>ДАЛЕЕ</small>";
+      jumpButton.setAttribute("aria-label", "Продолжить диалог");
+      throwButton.hidden = true;
+    } else if (touchMode === "breakEnd") {
+      jumpButton.hidden = true;
+      throwButton.hidden = true;
+    } else {
+      jumpButton.innerHTML = "↑<small>ПРЫЖОК</small>";
+      jumpButton.setAttribute("aria-label", "Прыгнуть");
+    }
+  }
+
+  function showBreakPrompt(text, duration = 0) {
+    ui.breakPrompt.textContent = text;
+    ui.breakPrompt.hidden = false;
+    breakPromptTimer = duration;
+  }
+
+  function startBreak() {
+    mode = "breakWalk";
+    hideScreens();
+    ui.hud.hidden = true;
+    ui.dialogueLog.hidden = true;
+    ui.touch.hidden = false;
+    ui.speech.hidden = true;
+    ui.playerSpeech.hidden = true;
+    ui.toast.hidden = true;
+    clearInput();
+
+    breakPlayer = {
+      x: 70,
+      y: BREAK_GROUND_Y - 22,
+      w: 12,
+      h: 22,
+      vx: 0,
+      facing: 1,
+      grounded: true,
+      invulnerable: 0,
+      hasLamp: true,
+      smoking: false
+    };
+    backend = { x: 640, y: BREAK_GROUND_Y - 20, w: 12, h: 20, facing: -1 };
+    cigaretteButt = null;
+    breakDialogueIndex = 0;
+    breakEndTimer = 0;
+    breakTime = 0;
+    camera.x = 0;
+    setTouchMode(mode);
+    showBreakPrompt("ИДИ ВПРАВО. ЗДЕСЬ МОЖНО НЕ БЕЖАТЬ.", 3.5);
+    playSound("start");
+  }
+
+  function startNextStage() {
+    if (currentLevel === 0) startBreak();
+    else startGame(currentLevel + 1);
+  }
+
+  function renderBreakDialogue() {
+    const line = BREAK_DIALOGUE[breakDialogueIndex];
+    ui.breakSpeaker.textContent = line.speaker;
+    ui.breakText.textContent = line.text;
+    ui.breakDialogue.querySelector("small").textContent = `${breakDialogueIndex + 1}/${BREAK_DIALOGUE.length} · ДАЛЕЕ →`;
+  }
+
+  function startBreakConversation() {
+    if (mode !== "breakWalk") return;
+    const distance = Math.abs(breakPlayer.x - backend.x);
+    if (distance > 65) {
+      showBreakPrompt("ПОДОЙДИ К КУРЯЩЕМУ ЧЕЛОВЕКУ СПРАВА.", 2);
+      return;
+    }
+
+    mode = "breakDialogue";
+    breakPlayer.vx = 0;
+    breakPlayer.smoking = true;
+    breakPlayer.facing = 1;
+    breakDialogueIndex = 0;
+    ui.breakPrompt.hidden = true;
+    ui.breakDialogue.hidden = false;
+    setTouchMode(mode);
+    renderBreakDialogue();
+    tone(240, 0.05, 0, 0.015, 280);
+  }
+
+  function finishBreak() {
+    mode = "breakEnd";
+    breakEndTimer = 0;
+    breakPlayer.smoking = false;
+    breakPlayer.vx = 0;
+    ui.breakDialogue.hidden = true;
+    ui.breakPrompt.hidden = true;
+    cigaretteButt = {
+      x: breakPlayer.x + 12,
+      y: breakPlayer.y + 9,
+      vx: 70,
+      vy: -95,
+      angle: 0
+    };
+    setTouchMode(mode);
+    playSound("throw");
+  }
+
+  function advanceBreakDialogue() {
+    if (mode !== "breakDialogue") return;
+    if (breakDialogueIndex < BREAK_DIALOGUE.length - 1) {
+      breakDialogueIndex += 1;
+      renderBreakDialogue();
+      tone(220 + breakDialogueIndex * 12, 0.035, 0, 0.01, 260);
+    } else {
+      finishBreak();
+    }
+  }
+
+  function updateBreak(dt) {
+    if (!breakPlayer || !backend) return;
+    breakTime += dt;
+
+    if (mode === "breakWalk") {
+      const direction = Number(input.right) - Number(input.left);
+      breakPlayer.vx = approach(breakPlayer.vx, direction * 48, 260 * dt);
+      if (direction !== 0) breakPlayer.facing = direction;
+      breakPlayer.x = clamp(breakPlayer.x + breakPlayer.vx * dt, 20, BREAK_WORLD_WIDTH - 30);
+
+      if (breakPromptTimer > 0) {
+        breakPromptTimer -= dt;
+        if (breakPromptTimer <= 0) ui.breakPrompt.hidden = true;
+      } else {
+        const nearBackend = Math.abs(breakPlayer.x - backend.x) <= 65;
+        ui.breakPrompt.hidden = !nearBackend;
+        if (nearBackend) ui.breakPrompt.textContent = "E / SPACE — ПОГОВОРИТЬ";
+      }
+    } else if (mode === "breakDialogue") {
+      breakPlayer.vx = 0;
+    } else if (mode === "breakEnd") {
+      breakEndTimer += dt;
+      if (cigaretteButt) {
+        cigaretteButt.vy += 340 * dt;
+        cigaretteButt.x += cigaretteButt.vx * dt;
+        cigaretteButt.y += cigaretteButt.vy * dt;
+        cigaretteButt.angle += dt * 8;
+        if (cigaretteButt.y >= BREAK_GROUND_Y - 3) {
+          cigaretteButt.y = BREAK_GROUND_Y - 3;
+          cigaretteButt.vx = 0;
+          cigaretteButt.vy = 0;
+        }
+      }
+      if (breakEndTimer > 0.4) {
+        breakPlayer.vx = 44;
+        breakPlayer.x = clamp(breakPlayer.x + breakPlayer.vx * dt, 20, BREAK_WORLD_WIDTH - 20);
+      }
+      if (breakEndTimer >= 2) {
+        startGame(1);
+        return;
+      }
+    }
+
+    const targetCamera = clamp(breakPlayer.x - WIDTH * 0.38, 0, BREAK_WORLD_WIDTH - WIDTH);
+    camera.x += (targetCamera - camera.x) * Math.min(1, dt * 5);
   }
 
   function ensureAudio() {
@@ -1477,6 +1679,147 @@
     drawPlayer(fakePlayer, time, true);
   }
 
+  function drawTree(x, groundY, scale = 1) {
+    const crowns = [
+      [-31, -112, 35, 28], [-10, -124, 39, 34], [14, -108, 34, 31],
+      [-39, -91, 38, 31], [-12, -94, 48, 35], [20, -87, 28, 25]
+    ];
+
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(groundY));
+    ctx.scale(scale, scale);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(-4, -78, 8, 78);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(-2, -72, 4, 72);
+    pixelLine(0, -58, -20, -86, "#fff");
+    pixelLine(1, -65, 22, -93, "#fff");
+
+    for (const [cx, cy, w, h] of crowns) {
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(cx, cy, w, h);
+      ctx.fillStyle = "#000";
+      ctx.fillRect(cx + 2, cy + 2, w - 4, h - 4);
+      ctx.fillStyle = "#fff";
+      for (let px = cx + 5; px < cx + w - 4; px += 9) {
+        for (let py = cy + 5; py < cy + h - 4; py += 9) {
+          if ((px + py) % 3 !== 0) ctx.fillRect(px, py, 2, 2);
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawCigarette(entity, time) {
+    const direction = entity.facing || 1;
+    const cigaretteX = direction > 0 ? entity.x + entity.w + 4 : entity.x - 8;
+    const cigaretteY = entity.y + 10;
+    const tipX = direction > 0 ? cigaretteX + 5 : cigaretteX;
+
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(Math.round(cigaretteX), Math.round(cigaretteY), 5, 1);
+    ctx.fillRect(Math.round(tipX), Math.round(cigaretteY), 1, 2);
+    for (let i = 0; i < 3; i += 1) {
+      const rise = (time * 7 + i * 5) % 15;
+      const drift = Math.round(Math.sin(time * 2 + i) * 3);
+      ctx.fillRect(Math.round(tipX + drift), Math.round(cigaretteY - 4 - rise), i === 2 ? 1 : 2, 1);
+    }
+  }
+
+  function drawBackend(entity, time) {
+    ctx.save();
+    ctx.translate(Math.round(entity.x) + entity.w, Math.round(entity.y));
+    ctx.scale(-1, 1);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(2, 0, 8, 7);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(2, 0, 8, 2);
+    ctx.fillRect(7, 3, 1, 1);
+    ctx.fillRect(3, 5, 5, 1);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(1, 7, 10, 3);
+    ctx.fillRect(0, 10, 12, 6);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(3, 9, 6, 7);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(4, 9, 1, 5);
+    ctx.fillRect(7, 9, 1, 5);
+    ctx.fillRect(2, 16, 3, 4);
+    ctx.fillRect(7, 16, 3, 4);
+    ctx.fillRect(1, 19, 5, 1);
+    ctx.fillRect(7, 19, 5, 1);
+    ctx.fillRect(9, 9, 6, 2);
+    ctx.restore();
+    drawCigarette(entity, time);
+
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 6px 'Courier New', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("БЭКЕНДЕР", entity.x + entity.w / 2, entity.y - 12);
+    ctx.textAlign = "left";
+  }
+
+  function drawBreakScene(time) {
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.fillStyle = "#fff";
+    for (let i = 0; i < 22; i += 1) {
+      const x = (i * 67 + 21) % WIDTH;
+      const y = 20 + (i * 29) % 85;
+      ctx.fillRect(x, y, i % 4 === 0 ? 2 : 1, 1);
+    }
+
+    ctx.save();
+    ctx.translate(-Math.floor(camera.x * 0.2), 0);
+    for (let x = 15; x < BREAK_WORLD_WIDTH + 300; x += 105) {
+      drawTree(x, 220, 0.55 + (x % 3) * 0.05);
+    }
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(-Math.floor(camera.x), 0);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, BREAK_GROUND_Y, BREAK_WORLD_WIDTH, 2);
+    for (let x = 0; x < BREAK_WORLD_WIDTH; x += 18) {
+      ctx.fillRect(x, BREAK_GROUND_Y + 7, 8, 1);
+      ctx.fillRect(x + 5, BREAK_GROUND_Y - 4, 1, 3);
+      ctx.fillRect(x + 12, BREAK_GROUND_Y + 13, 2, 1);
+    }
+
+    drawTree(90, BREAK_GROUND_Y, 0.9);
+    drawTree(285, BREAK_GROUND_Y, 1.05);
+    drawTree(455, BREAK_GROUND_Y, 0.82);
+    drawTree(650, BREAK_GROUND_Y, 1.18);
+    drawTree(785, BREAK_GROUND_Y, 0.75);
+
+    if (backend) drawBackend(backend, time);
+    if (breakPlayer) {
+      drawPlayer(breakPlayer, time * 0.55, true);
+      if (breakPlayer.smoking) drawCigarette(breakPlayer, time);
+    }
+
+    if (cigaretteButt) {
+      ctx.save();
+      ctx.translate(Math.round(cigaretteButt.x), Math.round(cigaretteButt.y));
+      ctx.rotate(cigaretteButt.angle);
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(-3, -1, 6, 2);
+      ctx.fillStyle = "#000";
+      ctx.fillRect(1, -1, 2, 2);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    ctx.fillStyle = "#000";
+    ctx.fillRect(8, 8, 126, 20);
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(8.5, 8.5, 126, 20);
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 8px 'Courier New', monospace";
+    ctx.fillText("ПЕРЕРЫВ / ПАРК", 15, 14);
+  }
+
   function positionComicSpeech(element, entity) {
     if (element.hidden || !entity) return;
 
@@ -1511,6 +1854,7 @@
 
   function render(time) {
     if (mode === "menu" || mode === "help" || mode === "levels") drawMenuScene(time);
+    else if (mode === "breakWalk" || mode === "breakDialogue" || mode === "breakEnd") drawBreakScene(time);
     else drawLevel(time);
     positionComicBubbles();
   }
@@ -1519,12 +1863,13 @@
     const delta = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
 
-    if (mode === "playing") {
+    if (mode === "playing" || mode === "breakWalk" || mode === "breakDialogue" || mode === "breakEnd") {
       accumulator += delta;
       while (accumulator >= STEP) {
-        update(STEP);
+        if (mode === "playing") update(STEP);
+        else updateBreak(STEP);
         accumulator -= STEP;
-        if (mode !== "playing") {
+        if (mode !== "playing" && mode !== "breakWalk" && mode !== "breakDialogue" && mode !== "breakEnd") {
           accumulator = 0;
           break;
         }
@@ -1538,6 +1883,15 @@
   }
 
   function pressAction(action) {
+    if (mode === "breakWalk" || mode === "breakDialogue" || mode === "breakEnd") {
+      if (mode === "breakWalk" && action === "left") input.left = true;
+      if (mode === "breakWalk" && action === "right") input.right = true;
+      if (action === "jump") {
+        if (mode === "breakWalk") startBreakConversation();
+        else if (mode === "breakDialogue") advanceBreakDialogue();
+      }
+      return;
+    }
     if (mode !== "playing") return;
     if (action === "left") input.left = true;
     if (action === "right") input.right = true;
@@ -1570,6 +1924,18 @@
     if (mode === "guess") {
       if (event.code === "Digit1" || event.code === "Numpad1") answerGuess("telegram");
       if (event.code === "Digit2" || event.code === "Numpad2") answerGuess("whatsapp");
+      return;
+    }
+
+    if (mode === "breakWalk" || mode === "breakDialogue" || mode === "breakEnd") {
+      if (mode === "breakWalk" && (event.code === "ArrowLeft" || event.code === "KeyA")) input.left = true;
+      if (mode === "breakWalk" && (event.code === "ArrowRight" || event.code === "KeyD")) input.right = true;
+      if (["ArrowLeft", "ArrowRight", "KeyA", "KeyD", "Space"].includes(event.code)) event.preventDefault();
+      if (!event.repeat && (event.code === "KeyE" || event.code === "Space" || event.code === "Enter")) {
+        event.preventDefault();
+        if (mode === "breakWalk") startBreakConversation();
+        else if (mode === "breakDialogue") advanceBreakDialogue();
+      }
       return;
     }
 
@@ -1667,7 +2033,8 @@
   document.getElementById("pause-menu-button").addEventListener("click", showMenu);
   document.getElementById("telegram-button").addEventListener("click", () => answerGuess("telegram"));
   document.getElementById("whatsapp-button").addEventListener("click", () => answerGuess("whatsapp"));
-  document.getElementById("next-level-button").addEventListener("click", () => startGame(currentLevel + 1));
+  document.getElementById("break-dialogue").addEventListener("click", advanceBreakDialogue);
+  document.getElementById("next-level-button").addEventListener("click", startNextStage);
   document.getElementById("restart-button").addEventListener("click", () => startGame());
   document.getElementById("result-menu-button").addEventListener("click", showMenu);
 

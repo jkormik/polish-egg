@@ -736,6 +736,78 @@ kbd {
   pointer-events: none;
 }
 
+.break-prompt {
+  position: absolute;
+  z-index: 8;
+  bottom: 18px;
+  left: 50%;
+  max-width: 88%;
+  padding: 7px 11px;
+  border: 2px solid var(--white);
+  background: var(--black);
+  color: var(--white);
+  font-size: clamp(8px, 1vw, 12px);
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  text-transform: uppercase;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.jrpg-dialogue {
+  position: absolute;
+  z-index: 12;
+  bottom: 10px;
+  left: 3%;
+  width: 94%;
+  min-height: 94px;
+  max-height: 72%;
+  padding: 18px 18px 22px;
+  overflow-y: auto;
+  border: 3px solid var(--white);
+  border-radius: 0;
+  background: var(--black);
+  color: var(--white);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 4px 4px 0 var(--white);
+}
+
+.jrpg-dialogue > b {
+  position: absolute;
+  top: -12px;
+  left: 12px;
+  padding: 4px 9px;
+  background: var(--white);
+  color: var(--black);
+  font-size: clamp(9px, 1vw, 12px);
+  letter-spacing: 1px;
+}
+
+.jrpg-dialogue > span {
+  display: block;
+  font-size: clamp(9px, 1.35vw, 14px);
+  font-weight: 700;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.jrpg-dialogue > small {
+  position: absolute;
+  right: 10px;
+  bottom: 6px;
+  font-size: 8px;
+  font-weight: 700;
+  animation: speech-in 700ms steps(2, end) infinite;
+}
+
+.jrpg-dialogue:hover {
+  outline: 1px solid var(--white);
+  outline-offset: 3px;
+}
+
 .guess-panel {
   position: relative;
   width: min(600px, 94%);
@@ -1098,6 +1170,20 @@ kbd {
 
   .egg-meter {
     min-width: 60px;
+  }
+
+  .jrpg-dialogue {
+    min-height: 88px;
+    padding: 15px 12px 20px;
+  }
+
+  .jrpg-dialogue > span {
+    font-size: 9px;
+  }
+
+  .break-prompt {
+    bottom: 10px;
+    font-size: 7px;
   }
 
   .guess-panel {
