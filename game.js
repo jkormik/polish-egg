@@ -17,6 +17,7 @@
   const PLAYER_SPEED = 104;
   const JUMP_SPEED = 320;
   const EGG_COOLDOWN = 1.15;
+  const HUNTER_SPEED_SCALE = 0.92;
 
   ctx.imageSmoothingEnabled = false;
 
@@ -1365,6 +1366,7 @@
       let speed = (player.hasLamp ? 101 : 84) + Math.min(12, currentLevel * 0.55) + roleBoost;
       if (distance > 230) speed = 113 + Math.min(12, currentLevel * 0.55) + roleBoost;
       if (distance > 400) speed = 124 + roleBoost;
+      speed *= HUNTER_SPEED_SCALE;
 
       hunter.facing = direction;
       hunter.vx = approach(hunter.vx, direction * speed, (hunter.grounded ? 650 : 360) * dt);
@@ -1413,13 +1415,15 @@
 
       const hitHunter = hunters.find((hunter) => overlaps(egg, hunter));
       if (hitHunter) {
-        hitHunter.stun = Math.max(hitHunter.stun, 1);
+        const stunDuration = hitHunter.role === "boss" ? 3 : 6;
+        hitHunter.stun = Math.max(hitHunter.stun, stunDuration);
         hitHunter.vx *= 0.25;
         shake = 3;
         spawnParticles(egg.x + egg.w / 2, egg.y + egg.h / 2, 12, 120);
         const hunterName = hitHunter.role === "boss" ? "УЛЬТРАБОСС" : HUNTER_INFO[hitHunter.role].name;
         const stunVerb = hitHunter.role === "designer" ? "ОГЛУШЕНА" : "ОГЛУШЕН";
-        showToast(`ПОПАЛ! ${hunterName} ${stunVerb} НА 1 СЕКУНДУ.`, 1);
+        const durationText = stunDuration === 3 ? "3 СЕКУНДЫ" : "6 СЕКУНД";
+        showToast(`ПОПАЛ! ${hunterName} ${stunVerb} НА ${durationText}.`, 1.4);
         playSound("hit");
         eggs.splice(i, 1);
         continue;
