@@ -1,0 +1,1413 @@
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+  const WIDTH = canvas.width;
+  const HEIGHT = canvas.height;
+  const STEP = 1 / 60;
+  const LEVELS = window.POLISH_EGG_LEVELS || [];
+  const SAVE_KEY = "polish-egg-progress-v1";
+  let worldWidth = LEVELS[0]?.width || 1560;
+  const FLOOR_Y = 232;
+  const GRAVITY = 950;
+  const PLAYER_SPEED = 104;
+  const JUMP_SPEED = 320;
+  const EGG_COOLDOWN = 1.15;
+
+  ctx.imageSmoothingEnabled = false;
+
+  const ui = {
+    menu: document.getElementById("menu-screen"),
+    levels: document.getElementById("levels-screen"),
+    help: document.getElementById("help-screen"),
+    hud: document.getElementById("hud"),
+    pause: document.getElementById("pause-screen"),
+    guess: document.getElementById("guess-screen"),
+    result: document.getElementById("result-screen"),
+    touch: document.getElementById("touch-controls"),
+    hudLevel: document.getElementById("hud-level"),
+    menuLevelNumber: document.getElementById("menu-level-number"),
+    menuLevelName: document.getElementById("menu-level-name"),
+    levelGrid: document.getElementById("level-grid"),
+    progressLabel: document.getElementById("progress-label"),
+    nextLevel: document.getElementById("next-level-button"),
+    objective: document.getElementById("objective"),
+    eggStatus: document.getElementById("egg-status"),
+    eggProgress: document.getElementById("egg-progress"),
+    speech: document.getElementById("boss-speech"),
+    speechText: document.getElementById("boss-speech-text"),
+    toast: document.getElementById("toast"),
+    sound: document.getElementById("sound-button"),
+    resultEyebrow: document.getElementById("result-eyebrow"),
+    resultTitle: document.getElementById("result-title"),
+    resultDescription: document.getElementById("result-description"),
+    statTime: document.getElementById("stat-time"),
+    statEggs: document.getElementById("stat-eggs"),
+    statEscapes: document.getElementById("stat-escapes")
+  };
+
+  let grounds = [];
+  let ledges = [];
+  let platforms = [];
+  let door = { x: 1450, y: 184, w: 32, h: 48 };
+  let lamp = { x: 1118, y: 108, w: 18, h: 26, taken: false };
+
+  const phrases = [
+    "КАК ЖЕ ТЫ ПЛОХО РАБОТАЕШЬ",
+    "ПОЧЕМУ ВСЁ ТАК ПЛОХО СДЕЛАНО",
+    "ТЫ ВООБЩЕ НЕ ДОСТОИН ТОГО, ЧТО ТЕБЕ ПЛАТЯТ",
+    "ГДЕ ТВОЙ РЕЗУЛЬТАТ?",
+    "Я ОЖИДАЛ НЕМНОГО БОЛЬШЕГО",
+    "ЭТО НЕ ПОХОЖЕ НА ХОРОШУЮ РАБОТУ",
+    "КТО ТЕБЯ ПРОСИЛ ТАК БЫСТРО БЕГАТЬ?",
+    "НУ КАК ЖЕ ТАК, НИКОЛАС? НИ ИТОГО НЕДЕЛИ, НИ ХОТЬ КАКОЙ-ТО ИНФОРМАЦИИ",
+    "ДЕНЬ ПРОШЕЛ, ВСТАЛ УШЕЛ, НИ ОТЧЕТА НИЧЕГО. ЧТО ЗА КОМПАНИЯ И КАКАЯ ЖЕ У НАС КОМАНДА?",
+    "НАЧАЛЬНИКА СКАЗАЛ. МЫ СДЕЛАЛИ КАК СКАЗАЛА НАЧАЛЬНИКА?",
+    "ПИШИТЕ УСПОКОЙТЕСЬ",
+    "НА САЙТЕ РАК",
+    "ЭТО НЕ РУССКАЯ ТРОЙКА — ЭТО КАКОЙ-ТО ТРОЯНСКИЙ КОНЬ",
+    "ТАЙМ ЛЕС СДЕЛАЙ",
+    "ДЕЛАЙТЕ ОДИНАКОВО",
+    "ПОЧЕМУ ВЫ НУ НИКАК НЕ МОЖЕТЕ ЗАПОМНИТЬ, ЧТО РУКИ НУЖНО МЫТЬ?",
+    "КТО ЭТО ВЫСТАВИЛ? Я НЕ ДАВАЛ КОМАНДУ? КТО СКАЗАЛ ВЫСТАВИТЬ НА САЙТ?",
+    "НЕ ДЕЛАЙ ТАК. ОН ЧТО-ТО ПРИДУМЫВАЕТ",
+    "ДЛЯ ДЕНЕГ. ДЛЯ ТОГО ЧТОБЫ У ВАС ОНИ БЫЛИ В БОЛЬШЕМ КОЛИЧЕСТВЕ",
+    "РАБОТАЙТЕ, БРАТЬЯ",
+    "СРЕДА УЖЕ. ПОПИЛ СДЕЛАЙ",
+    "ОБНОВИТЕ ВИДЕО НА ДОРОГОЕ СТОЛБЫ",
+    "ВОЗЬМИТЕ В РАБОТУ РУБИКУ",
+    "ПРОДАЖИ ПОДАЮТ. НУЖНО РАБОТАТЬ УСЕРДНЕЕ. ПРОЯВЛЯТЬ ИНФИНИТИВУ. ВЫХОДИТЬ С ПРЕЛОЖЕНИЕМ",
+    "МУДАЛИ КОНЧИЛИСЬ",
+    "ГОВНИШЕ НА САЙТЕ ВЕЗДЕ РАЗВЕДИ",
+    "КАРИНКА СТРАШНАЯ ПРОШУ ЗАМЕНИТЬ",
+    "ДОБАВЬТЕ СБОРКУ ЖЕНЩИН",
+    "КАРИНКУ ЗАМЕНИ. ЕСТЬ ТИМАТИ У НАС. ПУСТЬ БУДЕТ ФОТО ПЕРЕД ЗАПУСКОМ ВИДЕО",
+    "РАСКРОЙТЕ СРАЗУ ЕСЛИ ОДИН ПРОВОКАТОР",
+    "ЧТО ПОПРАВИОЛИ",
+    "ПОКАЖИ ТЕСТО НА ТЕЛЕФОНЕ",
+    "НА ОДНОМ УРОВНЕ",
+    "ОБНОВЛЯЙТЕ",
+    "СЕГОДНЯ. ПЕРЕД ВЫХОДНЫМИ ВСЕ. У МЕНЯ СВОИХ ДЕЛ МНОГО",
+    "ИЗВИНИТЕ ПОЖАЛУЙСТА ВОТ…",
+    "ОТЛИЧНО. ТУК ХОРОШО",
+    "СДЕЛАЙТЕ ПОДРУБРИКИ",
+    "ДЕЛАЙТЕ ОПЕРАТИВНО. ВАС 4 ЧЕЛОВЕКА!",
+    "ДЕЛИТЕ ЗАДАЧИ. В 4 РУКИ РАБОТАЦАЕТЕ",
+    "ВЫШЛИ ПРИМЕР ВЫШЕ ЕСЛИ УЖЕ ПОУХАЖИВАЛ",
+    "ВОТ ДУБАЙСКИЙ САЙТ РАЗМЕСТИТЕ НА ГЛАВНОЙ СТРАНИЦЕ RUSSIAN ДУБОВИК. ТУДА ЛЮДИ ЗАХОДИЛИ СМОТРЕЛИ ЧТО",
+    "ВИЛИ НА САЙТ ПРОВЕРЬТЕ, ЧТОБЫ ADIDAS БЫЛО НА САЙТЕ. БЫЛА — СКИНЬТЕ СКРИН. СКРИН…",
+    "ОСТАВЬТЕ КУКЛЕ ЛАМП КУКЛЕ БЛЯДЬ НУ КАК-ТО ТАК",
+    "ДА ОЧЕНЬ ХОРОШО ЛАЗЕР ВЛАДИМИРОВИЧ НАГРАЖДАЕТ НИКОЛАЙ ИВАНЫЧА ШУМАКОВА",
+    "ЭТОГО ВОДА РУБКА УВИДИМСЯ КРАСНЕНЬКИЙ ПЕРВЫЙ СЕРЕНЬКИЙ ВТОРОЙ",
+    "САША СМОТРИ ВОТ ЭТИ ВОТ ЛИТЕРАТУРНЫЕ РЕШЕНИЯ Я ТЕБЯ ПРОСИЛ ДА УДАЛИТЬ",
+    "И ТОЖЕ ДОБАВЬТЕ БУДУТ ЭТИ ЛАНДШАФТНЫЕ СКУЛЬПТУРЫ. ЛАНДШАФТ ФИЗКУЛЬТУРА. ДВА БАНЯ ЁЛКА И ОЛЕНЬ КОТОРЫЙ СТЕКЛЯННЫЙ МАЛЫШ"
+  ];
+
+  const input = {
+    left: false,
+    right: false,
+    jump: false,
+    jumpBuffer: 0,
+    throwQueued: false
+  };
+
+  const stars = [];
+  const skyline = [];
+  let seed = 1977;
+  const random = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  for (let i = 0; i < 55; i += 1) {
+    stars.push({ x: random() * (WIDTH + 180), y: 12 + random() * 125, bright: random() > 0.68 });
+  }
+
+  for (let x = -30; x < 900;) {
+    const w = 28 + Math.floor(random() * 48);
+    skyline.push({ x, w, h: 35 + Math.floor(random() * 85), antenna: random() > 0.65 });
+    x += w + 5 + Math.floor(random() * 10);
+  }
+
+  let mode = "menu";
+  let unlockedLevel = loadProgress();
+  let selectedLevel = unlockedLevel;
+  let currentLevel = selectedLevel;
+  let player;
+  let boss;
+  let eggs = [];
+  let particles = [];
+  let camera = { x: 0 };
+  let elapsed = 0;
+  let eggCooldown = 0;
+  let shake = 0;
+  let lastTime = performance.now();
+  let accumulator = 0;
+  let correctMessenger = "telegram";
+  let speechCountdown = 0;
+  let speechVisible = 0;
+  let lastPhrase = -1;
+  let toastVisible = 0;
+  let doorHintCooldown = 0;
+  let muted = false;
+  let audioContext = null;
+  let stats = { throws: 0, escapes: 0 };
+
+  function loadProgress() {
+    try {
+      const saved = Number(localStorage.getItem(SAVE_KEY));
+      if (Number.isInteger(saved) && saved >= 0) {
+        return Math.min(saved, LEVELS.length - 1);
+      }
+    } catch (_) {
+      // The game still works when browser storage is unavailable.
+    }
+    return 0;
+  }
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(SAVE_KEY, String(unlockedLevel));
+    } catch (_) {
+      // Progress remains available for the current session.
+    }
+  }
+
+  function buildLevel(index) {
+    const definition = LEVELS[index];
+    if (!definition) return;
+
+    worldWidth = definition.width;
+    grounds = [];
+    let cursor = -40;
+
+    for (const gap of definition.gaps) {
+      grounds.push({ x: cursor, y: FLOOR_Y, w: gap[0] - cursor, h: 60, ground: true });
+      cursor = gap[1];
+    }
+    grounds.push({ x: cursor, y: FLOOR_Y, w: worldWidth + 40 - cursor, h: 60, ground: true });
+
+    ledges = definition.ledges.map(([x, y, w]) => ({ x, y, w, h: 8 }));
+    platforms = [...grounds, ...ledges];
+
+    const lampPlatform = ledges[definition.lampPlatform];
+    const lampOffset = definition.lampOffset ?? (lampPlatform.w / 2 - 9);
+    lamp = {
+      x: Math.round(lampPlatform.x + lampOffset),
+      y: lampPlatform.y - 26,
+      w: 18,
+      h: 26,
+      taken: false
+    };
+
+    door = {
+      x: definition.doorX ?? worldWidth - 110,
+      y: FLOOR_Y - 48,
+      w: 32,
+      h: 48
+    };
+  }
+
+  function makePlayer() {
+    return {
+      x: LEVELS[currentLevel]?.spawn ?? 62,
+      y: FLOOR_Y - 22,
+      w: 12,
+      h: 22,
+      vx: 0,
+      vy: 0,
+      facing: 1,
+      grounded: true,
+      coyote: 0.1,
+      invulnerable: 0,
+      hasLamp: false
+    };
+  }
+
+  function makeBoss() {
+    return {
+      x: LEVELS[currentLevel]?.bossX ?? 20,
+      y: FLOOR_Y - 19,
+      w: 12,
+      h: 19,
+      vx: 0,
+      vy: 0,
+      facing: 1,
+      grounded: true,
+      coyote: 0,
+      stun: 0,
+      shock: 0,
+      fallen: 0
+    };
+  }
+
+  function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+  }
+
+  function approach(value, target, amount) {
+    if (value < target) return Math.min(value + amount, target);
+    if (value > target) return Math.max(value - amount, target);
+    return target;
+  }
+
+  function overlaps(a, b, inset = 0) {
+    return a.x + inset < b.x + b.w &&
+      a.x + a.w - inset > b.x &&
+      a.y + inset < b.y + b.h &&
+      a.y + a.h - inset > b.y;
+  }
+
+  function clearInput() {
+    input.left = false;
+    input.right = false;
+    input.jump = false;
+    input.jumpBuffer = 0;
+    input.throwQueued = false;
+    document.querySelectorAll(".touch-controls button").forEach((button) => {
+      button.classList.remove("is-pressed");
+    });
+  }
+
+  function hideScreens() {
+    ui.menu.hidden = true;
+    ui.levels.hidden = true;
+    ui.help.hidden = true;
+    ui.pause.hidden = true;
+    ui.guess.hidden = true;
+    ui.result.hidden = true;
+  }
+
+  function updateMenuLevel() {
+    const definition = LEVELS[selectedLevel];
+    if (!definition) return;
+    ui.menuLevelNumber.textContent = String(selectedLevel + 1).padStart(2, "0");
+    ui.menuLevelName.textContent = definition.name;
+  }
+
+  function renderLevelGrid() {
+    ui.levelGrid.replaceChildren();
+    ui.progressLabel.textContent = `${String(unlockedLevel + 1).padStart(2, "0")} / ${String(LEVELS.length).padStart(2, "0")}`;
+
+    LEVELS.forEach((definition, index) => {
+      const locked = index > unlockedLevel;
+      const button = document.createElement("button");
+      const number = document.createElement("b");
+      const name = document.createElement("span");
+      const status = document.createElement("small");
+
+      button.type = "button";
+      button.className = "level-card";
+      button.disabled = locked;
+      button.classList.toggle("is-current", index === selectedLevel);
+      button.setAttribute("aria-label", `Уровень ${index + 1}: ${definition.name}. ${locked ? "Закрыт" : "Открыт"}`);
+      number.textContent = String(index + 1).padStart(2, "0");
+      name.textContent = definition.name;
+      status.textContent = locked ? "ЗАКРЫТ" : "ОТКРЫТ";
+      button.append(number, name, status);
+
+      if (!locked) {
+        button.addEventListener("click", () => {
+          selectedLevel = index;
+          startGame(index);
+        });
+      }
+      ui.levelGrid.append(button);
+    });
+  }
+
+  function showLevels() {
+    mode = "levels";
+    hideScreens();
+    renderLevelGrid();
+    ui.levels.hidden = false;
+    ui.hud.hidden = true;
+    ui.touch.hidden = true;
+    ui.speech.hidden = true;
+    ui.toast.hidden = true;
+    clearInput();
+  }
+
+  function showMenu() {
+    mode = "menu";
+    hideScreens();
+    updateMenuLevel();
+    ui.menu.hidden = false;
+    ui.hud.hidden = true;
+    ui.touch.hidden = true;
+    ui.speech.hidden = true;
+    ui.toast.hidden = true;
+    clearInput();
+  }
+
+  function showHelp() {
+    mode = "help";
+    hideScreens();
+    ui.help.hidden = false;
+    clearInput();
+  }
+
+  function resetLevel() {
+    player = makePlayer();
+    boss = makeBoss();
+    eggs = [];
+    particles = [];
+    camera.x = 0;
+    elapsed = 0;
+    eggCooldown = 0;
+    shake = 0;
+    lamp.taken = false;
+    stats = { throws: 0, escapes: 0 };
+    speechCountdown = 2.2;
+    speechVisible = 0;
+    lastPhrase = -1;
+    toastVisible = 0;
+    doorHintCooldown = 0;
+    clearInput();
+    updateHud();
+  }
+
+  function startGame(levelIndex = selectedLevel) {
+    const requested = Number.isInteger(levelIndex) ? levelIndex : selectedLevel;
+    currentLevel = clamp(requested, 0, unlockedLevel);
+    selectedLevel = currentLevel;
+    ensureAudio();
+    buildLevel(currentLevel);
+    resetLevel();
+    hideScreens();
+    mode = "playing";
+    ui.hud.hidden = false;
+    ui.touch.hidden = false;
+    ui.speech.hidden = true;
+    showToast("НАЙДИ СВЕТИЛЬНИК. НЕ ДАЙ УЛЬТРАБОССУ СЕБЯ ПОЙМАТЬ.", 3.2);
+    playSound("start");
+  }
+
+  function pauseGame() {
+    if (mode !== "playing") return;
+    mode = "paused";
+    clearInput();
+    ui.pause.hidden = false;
+    ui.touch.hidden = true;
+    ui.toast.hidden = true;
+  }
+
+  function resumeGame() {
+    if (mode !== "paused") return;
+    mode = "playing";
+    ui.pause.hidden = true;
+    ui.touch.hidden = false;
+  }
+
+  function showToast(text, duration = 2) {
+    ui.toast.textContent = text;
+    ui.toast.hidden = false;
+    toastVisible = duration;
+  }
+
+  function showBossPhrase(text, duration = 3.8) {
+    ui.speechText.textContent = text;
+    ui.speech.classList.toggle("is-long", text.length > 85);
+    ui.speech.hidden = false;
+    speechVisible = Math.max(duration, Math.min(7, text.length * 0.045));
+  }
+
+  function chooseBossPhrase() {
+    let index = Math.floor(Math.random() * phrases.length);
+    if (index === lastPhrase) index = (index + 1) % phrases.length;
+    lastPhrase = index;
+    showBossPhrase(phrases[index]);
+  }
+
+  function updateHud() {
+    if (!player) return;
+    ui.hudLevel.textContent = `${String(currentLevel + 1).padStart(2, "0")} / ${LEVELS[currentLevel].name}`;
+    ui.objective.textContent = player.hasLamp ? "ОТНЕСИ СВЕТИЛЬНИК К ВЫХОДУ" : "НАЙДИ СВЕТИЛЬНИК";
+    const readiness = 1 - clamp(eggCooldown / EGG_COOLDOWN, 0, 1);
+    ui.eggProgress.style.width = `${Math.round(readiness * 100)}%`;
+    ui.eggStatus.textContent = readiness >= 1 ? "ГОТОВО" : "ЖДИ...";
+  }
+
+  function openGuess() {
+    if (mode !== "playing") return;
+    mode = "guess";
+    clearInput();
+    correctMessenger = Math.random() < 0.5 ? "telegram" : "whatsapp";
+    ui.guess.hidden = false;
+    ui.touch.hidden = true;
+    ui.speech.hidden = true;
+    ui.toast.hidden = true;
+    shake = 5;
+    playSound("caught");
+    document.getElementById("telegram-button").focus();
+  }
+
+  function answerGuess(answer) {
+    if (mode !== "guess") return;
+
+    if (answer !== correctMessenger) {
+      showResult(false, "wrong");
+      return;
+    }
+
+    mode = "playing";
+    ui.guess.hidden = true;
+    ui.touch.hidden = false;
+    stats.escapes += 1;
+    boss.stun = 3.2;
+    boss.shock = 3.2;
+    boss.vx = 0;
+    player.invulnerable = 1.4;
+    const pushDirection = boss.x < player.x ? -1 : 1;
+    boss.x = clamp(boss.x + pushDirection * 44, 0, worldWidth - boss.w);
+    spawnParticles(player.x + player.w / 2, player.y + 8, 12, 100);
+    showToast("УГАДАЛ! УЛЬТРАБОСС В ШОКЕ. У ТЕБЯ 3 СЕКУНДЫ.", 2.6);
+    playSound("escape");
+  }
+
+  function formatTime(seconds) {
+    const total = Math.floor(seconds);
+    const minutes = String(Math.floor(total / 60)).padStart(2, "0");
+    const secs = String(total % 60).padStart(2, "0");
+    return `${minutes}:${secs}`;
+  }
+
+  function showResult(won, reason = "") {
+    mode = won ? "won" : "lost";
+    clearInput();
+    ui.guess.hidden = true;
+    ui.pause.hidden = true;
+    ui.result.hidden = false;
+    ui.touch.hidden = true;
+    ui.speech.hidden = true;
+    ui.toast.hidden = true;
+    ui.nextLevel.hidden = true;
+
+    if (won) {
+      const isFinalLevel = currentLevel === LEVELS.length - 1;
+      if (currentLevel === unlockedLevel && !isFinalLevel) {
+        unlockedLevel += 1;
+        saveProgress();
+      }
+
+      ui.resultEyebrow.textContent = isFinalLevel ? "ВСЕ 20 УРОВНЕЙ ПРОЙДЕНЫ" : `УРОВЕНЬ ${String(currentLevel + 1).padStart(2, "0")} ПРОЙДЕН`;
+      ui.resultTitle.textContent = isFinalLevel ? "ТЫ СВОБОДЕН" : "СВЕТ СПАСЁН";
+      ui.resultDescription.textContent = isFinalLevel ? "Все светильники спасены. Ультрабосс остался без итогов недели." : "Ты вышел. Ультрабосс остался в темноте.";
+      ui.nextLevel.hidden = isFinalLevel;
+      if (!isFinalLevel) {
+        ui.nextLevel.textContent = `УРОВЕНЬ ${String(currentLevel + 2).padStart(2, "0")} →`;
+      }
+      playSound("win");
+      spawnParticles(door.x + door.w / 2, door.y + 10, 35, 170);
+    } else if (reason === "wrong") {
+      const messenger = correctMessenger === "telegram" ? "Телеграме" : "Вотсапе";
+      ui.resultEyebrow.textContent = "УЛЬТРАБОСС ДОВОЛЕН";
+      ui.resultTitle.textContent = "НЕ УГАДАЛ";
+      ui.resultDescription.textContent = `Задание было в мессенджере: ${messenger}. Начни смену заново.`;
+      playSound("lose");
+    } else {
+      ui.resultEyebrow.textContent = "СМЕНА ПРЕРВАНА";
+      ui.resultTitle.textContent = "ТЫ УПАЛ";
+      ui.resultDescription.textContent = "Пропасть не принимает оправдания. Попробуй ещё раз.";
+      playSound("lose");
+    }
+
+    ui.statTime.textContent = formatTime(elapsed);
+    ui.statEggs.textContent = String(stats.throws);
+    ui.statEscapes.textContent = String(stats.escapes);
+  }
+
+  function ensureAudio() {
+    if (audioContext) {
+      if (audioContext.state === "suspended") audioContext.resume().catch(() => {});
+      return;
+    }
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) return;
+    try {
+      audioContext = new AudioCtor();
+    } catch (_) {
+      audioContext = null;
+    }
+  }
+
+  function tone(frequency, duration, delay = 0, volume = 0.025, endFrequency = frequency) {
+    if (muted || !audioContext) return;
+    const now = audioContext.currentTime + delay;
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = "square";
+    oscillator.frequency.setValueAtTime(Math.max(30, frequency), now);
+    oscillator.frequency.exponentialRampToValueAtTime(Math.max(30, endFrequency), now + duration);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(volume, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start(now);
+    oscillator.stop(now + duration + 0.02);
+  }
+
+  function playSound(name) {
+    if (muted) return;
+    ensureAudio();
+    switch (name) {
+      case "start":
+        tone(180, 0.08, 0, 0.02, 260);
+        tone(260, 0.1, 0.09, 0.02, 390);
+        break;
+      case "jump":
+        tone(150, 0.09, 0, 0.018, 300);
+        break;
+      case "throw":
+        tone(420, 0.07, 0, 0.02, 170);
+        break;
+      case "hit":
+        tone(100, 0.12, 0, 0.035, 45);
+        tone(650, 0.06, 0.02, 0.015, 300);
+        break;
+      case "pickup":
+        tone(260, 0.09, 0, 0.025, 390);
+        tone(390, 0.09, 0.09, 0.025, 520);
+        tone(520, 0.16, 0.18, 0.025, 780);
+        break;
+      case "caught":
+        tone(170, 0.18, 0, 0.04, 60);
+        tone(120, 0.22, 0.15, 0.03, 45);
+        break;
+      case "escape":
+        tone(220, 0.07, 0, 0.025, 330);
+        tone(330, 0.07, 0.08, 0.025, 495);
+        tone(495, 0.15, 0.16, 0.025, 740);
+        break;
+      case "win":
+        [262, 330, 392, 523].forEach((note, index) => tone(note, 0.2, index * 0.11, 0.025, note * 1.01));
+        break;
+      case "lose":
+        tone(220, 0.2, 0, 0.03, 140);
+        tone(140, 0.35, 0.18, 0.03, 55);
+        break;
+      default:
+        break;
+    }
+  }
+
+  function toggleSound() {
+    muted = !muted;
+    ui.sound.textContent = muted ? "ЗВУК: НЕТ" : "ЗВУК: ДА";
+    ui.sound.setAttribute("aria-label", muted ? "Включить звук" : "Выключить звук");
+    if (!muted) {
+      ensureAudio();
+      tone(440, 0.07, 0, 0.02, 550);
+    }
+  }
+
+  function throwEgg() {
+    if (eggCooldown > 0) return;
+    const direction = player.facing;
+    eggs.push({
+      x: player.x + player.w / 2 + direction * 7 - 3,
+      y: player.y + 7,
+      w: 6,
+      h: 8,
+      vx: direction * 210 + player.vx * 0.2,
+      vy: -95,
+      life: 2.2,
+      angle: 0
+    });
+    eggCooldown = EGG_COOLDOWN;
+    stats.throws += 1;
+    playSound("throw");
+  }
+
+  function moveWithPlatforms(entity, dt) {
+    const oldY = entity.y;
+    const oldBottom = oldY + entity.h;
+
+    entity.x += entity.vx * dt;
+    entity.x = clamp(entity.x, 0, worldWidth - entity.w);
+
+    entity.vy = Math.min(entity.vy + GRAVITY * dt, 430);
+    entity.y += entity.vy * dt;
+    entity.grounded = false;
+
+    if (entity.vy >= 0) {
+      const newBottom = entity.y + entity.h;
+      for (const platform of platforms) {
+        const horizontal = entity.x + entity.w > platform.x + 1 && entity.x < platform.x + platform.w - 1;
+        if (horizontal && oldBottom <= platform.y + 1 && newBottom >= platform.y) {
+          entity.y = platform.y - entity.h;
+          entity.vy = 0;
+          entity.grounded = true;
+          break;
+        }
+      }
+    }
+  }
+
+  function updatePlayer(dt) {
+    const direction = Number(input.right) - Number(input.left);
+    const acceleration = player.grounded ? 850 : 540;
+
+    if (direction !== 0) {
+      player.vx = approach(player.vx, direction * PLAYER_SPEED, acceleration * dt);
+      player.facing = direction;
+    } else {
+      player.vx = approach(player.vx, 0, (player.grounded ? 1000 : 150) * dt);
+    }
+
+    input.jumpBuffer = Math.max(0, input.jumpBuffer - dt);
+    if (player.grounded) player.coyote = 0.11;
+    else player.coyote = Math.max(0, player.coyote - dt);
+
+    if (input.jumpBuffer > 0 && player.coyote > 0) {
+      player.vy = -JUMP_SPEED;
+      player.grounded = false;
+      player.coyote = 0;
+      input.jumpBuffer = 0;
+      playSound("jump");
+    }
+
+    if (input.throwQueued) {
+      throwEgg();
+      input.throwQueued = false;
+    }
+
+    moveWithPlatforms(player, dt);
+
+    if (player.y > HEIGHT + 45) {
+      showResult(false, "fall");
+      return;
+    }
+
+    if (!lamp.taken && overlaps(player, { x: lamp.x - 5, y: lamp.y - 4, w: lamp.w + 10, h: lamp.h + 8 })) {
+      lamp.taken = true;
+      player.hasLamp = true;
+      spawnParticles(lamp.x + lamp.w / 2, lamp.y + 10, 24, 130);
+      shake = 2;
+      showToast("СВЕТИЛЬНИК У ТЕБЯ! ТЕПЕРЬ К ДВЕРИ «ВЫХОД».", 3);
+      showBossPhrase("КУДА ТЫ НЕСЁШЬ КОРПОРАТИВНЫЙ СВЕТИЛЬНИК?", 4.2);
+      speechCountdown = 6;
+      playSound("pickup");
+      updateHud();
+    }
+
+    if (overlaps(player, door, 2)) {
+      if (player.hasLamp) {
+        showResult(true);
+      } else if (doorHintCooldown <= 0) {
+        showToast("ДВЕРЬ НЕ ОТКРОЕТСЯ. СНАЧАЛА ЗАБЕРИ СВЕТИЛЬНИК.", 2.2);
+        doorHintCooldown = 3;
+      }
+    }
+  }
+
+  function hasSupportAhead(entity, direction) {
+    const probeX = direction > 0 ? entity.x + entity.w + 8 : entity.x - 8;
+    const bottom = entity.y + entity.h;
+    return platforms.some((platform) =>
+      probeX >= platform.x && probeX <= platform.x + platform.w && Math.abs(platform.y - bottom) < 5
+    );
+  }
+
+  function respawnBoss() {
+    const behind = player.facing >= 0 ? -1 : 1;
+    let x = clamp(player.x + behind * 145, 10, worldWidth - 30);
+    let surface = grounds.find((ground) => x >= ground.x + 5 && x <= ground.x + ground.w - boss.w - 5);
+
+    if (!surface) {
+      surface = grounds.reduce((closest, ground) => {
+        const center = clamp(x, ground.x + 8, ground.x + ground.w - boss.w - 8);
+        const distance = Math.abs(center - x);
+        return !closest || distance < closest.distance ? { ground, center, distance } : closest;
+      }, null);
+      x = surface.center;
+      surface = surface.ground;
+    }
+
+    boss.x = x;
+    boss.y = surface.y - boss.h;
+    boss.vx = 0;
+    boss.vy = 0;
+    boss.grounded = true;
+    boss.fallen = 0;
+  }
+
+  function updateBoss(dt) {
+    if (boss.stun > 0) {
+      boss.stun = Math.max(0, boss.stun - dt);
+      boss.shock = Math.max(0, boss.shock - dt);
+      boss.vx = approach(boss.vx, 0, 1100 * dt);
+      moveWithPlatforms(boss, dt);
+    } else {
+      const dx = player.x - boss.x;
+      const direction = dx >= 0 ? 1 : -1;
+      const distance = Math.abs(dx);
+      let speed = (player.hasLamp ? 101 : 84) + Math.min(12, currentLevel * 0.55);
+      if (distance > 230) speed = 113 + Math.min(12, currentLevel * 0.55);
+      if (distance > 400) speed = 124;
+
+      boss.facing = direction;
+      boss.vx = approach(boss.vx, direction * speed, (boss.grounded ? 650 : 360) * dt);
+
+      if (boss.grounded) {
+        const playerIsAbove = player.y + player.h < boss.y + boss.h - 13;
+        const shouldJumpGap = !hasSupportAhead(boss, direction);
+        const closeEnoughToJump = distance < 150;
+        if ((playerIsAbove && closeEnoughToJump) || shouldJumpGap) {
+          boss.vy = -JUMP_SPEED * 0.97;
+          boss.grounded = false;
+        }
+      }
+
+      moveWithPlatforms(boss, dt);
+    }
+
+    if (boss.y > HEIGHT + 50) {
+      boss.fallen += dt;
+      respawnBoss();
+    }
+
+    if (Math.abs(player.x - boss.x) > 650) respawnBoss();
+
+    if (player.invulnerable <= 0 && overlaps(player, boss, 2)) {
+      openGuess();
+    }
+  }
+
+  function updateEggs(dt) {
+    for (let i = eggs.length - 1; i >= 0; i -= 1) {
+      const egg = eggs[i];
+      const oldBottom = egg.y + egg.h;
+      egg.life -= dt;
+      egg.vy += 570 * dt;
+      egg.x += egg.vx * dt;
+      egg.y += egg.vy * dt;
+      egg.angle += dt * 10 * Math.sign(egg.vx);
+
+      if (overlaps(egg, boss)) {
+        boss.stun = Math.max(boss.stun, 1);
+        boss.vx *= 0.25;
+        shake = 3;
+        spawnParticles(egg.x + egg.w / 2, egg.y + egg.h / 2, 12, 120);
+        showToast("ПОПАЛ! УЛЬТРАБОСС ОГЛУШЕН НА 1 СЕКУНДУ.", 1);
+        playSound("hit");
+        eggs.splice(i, 1);
+        continue;
+      }
+
+      let hitPlatform = false;
+      if (egg.vy >= 0) {
+        for (const platform of platforms) {
+          const horizontal = egg.x + egg.w > platform.x && egg.x < platform.x + platform.w;
+          if (horizontal && oldBottom <= platform.y + 1 && egg.y + egg.h >= platform.y) {
+            hitPlatform = true;
+            break;
+          }
+        }
+      }
+
+      if (hitPlatform || egg.life <= 0 || egg.x < -20 || egg.x > worldWidth + 20 || egg.y > HEIGHT + 40) {
+        if (hitPlatform) spawnParticles(egg.x + 3, egg.y + 6, 6, 65);
+        eggs.splice(i, 1);
+      }
+    }
+  }
+
+  function spawnParticles(x, y, count, speed) {
+    for (let i = 0; i < count; i += 1) {
+      const angle = Math.random() * Math.PI * 2;
+      const velocity = speed * (0.3 + Math.random() * 0.7);
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * velocity,
+        vy: Math.sin(angle) * velocity - 20,
+        life: 0.25 + Math.random() * 0.55,
+        size: Math.random() > 0.75 ? 2 : 1
+      });
+    }
+  }
+
+  function updateParticles(dt) {
+    for (let i = particles.length - 1; i >= 0; i -= 1) {
+      const particle = particles[i];
+      particle.life -= dt;
+      particle.vy += 280 * dt;
+      particle.x += particle.vx * dt;
+      particle.y += particle.vy * dt;
+      if (particle.life <= 0) particles.splice(i, 1);
+    }
+  }
+
+  function updateSpeech(dt) {
+    if (speechVisible > 0) {
+      speechVisible -= dt;
+      if (speechVisible <= 0) ui.speech.hidden = true;
+    } else {
+      speechCountdown -= dt;
+      if (speechCountdown <= 0) {
+        chooseBossPhrase();
+        speechCountdown = 6.5 + Math.random() * 3;
+      }
+    }
+
+    if (toastVisible > 0) {
+      toastVisible -= dt;
+      if (toastVisible <= 0) ui.toast.hidden = true;
+    }
+  }
+
+  function update(dt) {
+    if (mode !== "playing") return;
+
+    elapsed += dt;
+    eggCooldown = Math.max(0, eggCooldown - dt);
+    player.invulnerable = Math.max(0, player.invulnerable - dt);
+    doorHintCooldown = Math.max(0, doorHintCooldown - dt);
+    shake = Math.max(0, shake - dt * 18);
+
+    updatePlayer(dt);
+    if (mode !== "playing") return;
+    updateBoss(dt);
+    if (mode !== "playing") return;
+    updateEggs(dt);
+    updateParticles(dt);
+    updateSpeech(dt);
+
+    const targetCamera = clamp(player.x + player.w / 2 - WIDTH * 0.4, 0, worldWidth - WIDTH);
+    camera.x += (targetCamera - camera.x) * Math.min(1, dt * 6);
+    updateHud();
+  }
+
+  function pixelLine(x1, y1, x2, y2, color = "#fff") {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(Math.round(x1) + 0.5, Math.round(y1) + 0.5);
+    ctx.lineTo(Math.round(x2) + 0.5, Math.round(y2) + 0.5);
+    ctx.stroke();
+  }
+
+  function drawSky(cameraX, time, menu = false) {
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.fillStyle = "#fff";
+
+    for (const star of stars) {
+      let x = (star.x - cameraX * 0.04) % (WIDTH + 180);
+      if (x < -10) x += WIDTH + 180;
+      if (x > WIDTH + 5) continue;
+      const blink = star.bright && Math.sin(time * 2 + star.x) > -0.4;
+      ctx.fillRect(Math.floor(x), Math.floor(star.y), blink ? 2 : 1, 1);
+    }
+
+    const offset = -((cameraX * 0.15) % 650);
+    for (let repeat = -1; repeat < 2; repeat += 1) {
+      for (const building of skyline) {
+        const x = Math.floor(building.x + offset + repeat * 650);
+        const y = 220 - building.h;
+        if (x + building.w < 0 || x > WIDTH) continue;
+        ctx.fillStyle = "#000";
+        ctx.fillRect(x, y, building.w, building.h + 20);
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 0.5, y + 0.5, building.w, building.h + 20);
+        if (building.antenna) {
+          pixelLine(x + building.w / 2, y, x + building.w / 2, y - 12);
+          ctx.fillStyle = "#fff";
+          ctx.fillRect(Math.floor(x + building.w / 2), y - 13, 1, 2);
+        }
+        ctx.fillStyle = "#fff";
+        for (let wx = x + 6; wx < x + building.w - 4; wx += 10) {
+          for (let wy = y + 8; wy < 214; wy += 12) {
+            if ((Math.floor(wx + wy + building.x) % 4) !== 0) ctx.fillRect(wx, wy, 3, 4);
+          }
+        }
+      }
+    }
+
+    if (menu) {
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(390, 72, 32, 41, 0.15, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(364, 111, 47, 2);
+      ctx.fillRect(371, 116, 32, 1);
+    }
+  }
+
+  function drawGround(platform) {
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(platform.x, platform.y, platform.w, 3);
+    ctx.fillRect(platform.x, platform.y + 8, platform.w, 1);
+    for (let x = platform.x; x < platform.x + platform.w; x += 20) {
+      ctx.fillRect(x, platform.y + 3, 1, 5);
+      ctx.fillRect(x + 10, platform.y + 9, 1, 8);
+      ctx.fillRect(x + 4, platform.y + 13, 5, 1);
+      ctx.fillRect(x + 14, platform.y + 20, 3, 1);
+    }
+  }
+
+  function drawLedge(platform) {
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(platform.x, platform.y, platform.w, 2);
+    ctx.fillRect(platform.x, platform.y + 7, platform.w, 1);
+    ctx.fillRect(platform.x, platform.y, 1, 8);
+    ctx.fillRect(platform.x + platform.w - 1, platform.y, 1, 8);
+    for (let x = platform.x + 4; x < platform.x + platform.w - 3; x += 12) {
+      pixelLine(x, platform.y + 3, x + 5, platform.y + 6);
+    }
+    ctx.fillRect(platform.x + 9, platform.y + 8, 2, 6);
+    ctx.fillRect(platform.x + platform.w - 11, platform.y + 8, 2, 6);
+  }
+
+  function drawLamp(x, y, carried = false) {
+    const scale = carried ? 0.75 : 1;
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.scale(scale, scale);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(1, 23, 16, 2);
+    ctx.fillRect(5, 21, 8, 2);
+    ctx.fillRect(8, 9, 2, 13);
+    ctx.fillRect(9, 7, 6, 2);
+    ctx.fillRect(13, 5, 2, 4);
+    ctx.fillRect(3, 3, 11, 3);
+    ctx.fillRect(1, 6, 15, 3);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(5, 4, 7, 1);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(7, 10, 4, 2);
+    ctx.restore();
+  }
+
+  function drawLampObjective(time) {
+    if (lamp.taken) return;
+    const pulse = Math.floor(time * 8) % 2;
+    ctx.fillStyle = "#fff";
+    for (let i = 0; i < 7; i += 1) {
+      const y = lamp.y + 12 + i * 4;
+      const spread = 9 + i * 3;
+      if ((i + pulse) % 2 === 0) {
+        ctx.fillRect(lamp.x + 8 - spread, y, 1, 1);
+        ctx.fillRect(lamp.x + 10 + spread, y, 1, 1);
+      }
+    }
+    drawLamp(lamp.x, lamp.y);
+    ctx.font = "bold 7px 'Courier New', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("СВЕТИЛЬНИК", lamp.x + 9, lamp.y - 14);
+    ctx.fillRect(lamp.x + 8, lamp.y - 6, 1, 4);
+    ctx.textAlign = "left";
+  }
+
+  function drawDoor(time) {
+    ctx.fillStyle = "#000";
+    ctx.fillRect(door.x, door.y, door.w, door.h);
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(door.x + 1, door.y + 1, door.w - 2, door.h - 1);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(door.x + door.w - 8, door.y + 25, 3, 3);
+    ctx.fillRect(door.x - 8, door.y - 16, door.w + 16, 11);
+    ctx.fillStyle = "#000";
+    ctx.font = "bold 7px 'Courier New', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("ВЫХОД", door.x + door.w / 2, door.y - 14);
+    ctx.textAlign = "left";
+
+    if (player && player.hasLamp) {
+      ctx.fillStyle = "#fff";
+      const blink = Math.floor(time * 6) % 2;
+      ctx.fillRect(door.x + 5, door.y + 7 + blink, 2, 2);
+      ctx.fillRect(door.x + 11, door.y + 4, 1, 1);
+      ctx.fillRect(door.x + 21, door.y + 10 - blink, 2, 1);
+    }
+  }
+
+  function drawPlayer(entity, time, carrying = false) {
+    if (entity.invulnerable > 0 && Math.floor(entity.invulnerable * 12) % 2 === 0) return;
+    const running = Math.abs(entity.vx) > 15 && entity.grounded;
+    const frame = running ? Math.floor(time * 12) % 4 : 0;
+    const legA = running ? [0, 2, 0, -2][frame] : 0;
+    const legB = -legA;
+    const arm = running ? [1, 0, -1, 0][frame] : 0;
+
+    ctx.save();
+    ctx.translate(Math.round(entity.x) + (entity.facing < 0 ? entity.w : 0), Math.round(entity.y));
+    ctx.scale(entity.facing, 1);
+    ctx.fillStyle = "#fff";
+
+    ctx.fillRect(3, 0, 6, 6);
+    ctx.fillRect(2, 1, 1, 4);
+    ctx.fillRect(4, -1, 4, 1);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(7, 2, 1, 1);
+    ctx.fillRect(8, 5, 1, 1);
+
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(2, 7, 8, 9);
+    ctx.fillRect(1, 8 + arm, 2, 7);
+    ctx.fillRect(9, 8 - arm, 2, 6);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(4, 9, 4, 1);
+    ctx.fillRect(5, 13, 4, 2);
+
+    ctx.fillStyle = "#fff";
+    if (!entity.grounded) {
+      ctx.fillRect(2, 16, 3, 5);
+      ctx.fillRect(7, 15, 3, 4);
+      ctx.fillRect(7, 19, 5, 2);
+    } else {
+      ctx.fillRect(2 + legA, 16, 3, 5);
+      ctx.fillRect(7 + legB, 16, 3, 5);
+      ctx.fillRect(1 + legA, 20, 5, 2);
+      ctx.fillRect(7 + legB, 20, 5, 2);
+    }
+
+    if (carrying) {
+      ctx.fillRect(10, 7, 5, 2);
+      drawLamp(11, -3, true);
+    }
+    ctx.restore();
+  }
+
+  function drawBoss(entity, time) {
+    const running = Math.abs(entity.vx) > 15 && entity.grounded;
+    const frame = running ? Math.floor(time * 13) % 4 : 0;
+    const legA = running ? [0, 2, 0, -2][frame] : 0;
+    const legB = -legA;
+
+    ctx.save();
+    ctx.translate(Math.round(entity.x) + (entity.facing < 0 ? entity.w : 0), Math.round(entity.y));
+    ctx.scale(entity.facing, 1);
+
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(2, 0, 8, 7);
+    ctx.fillRect(1, 1, 1, 4);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(2, 0, 8, 2);
+    ctx.fillRect(3, 5, 5, 1);
+
+    ctx.fillRect(1, 2, 5, 3);
+    ctx.fillRect(6, 2, 5, 3);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(2, 3, 2, 1);
+    ctx.fillRect(8, 3, 2, 1);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(4, 3, 1, 1);
+    ctx.fillRect(9, 3, 1, 1);
+
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(1, 8, 10, 8);
+    ctx.fillRect(0, 9 - legA, 2, 6);
+    ctx.fillRect(10, 9 - legB, 2, 6);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(3, 8, 6, 7);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(5, 8, 2, 5);
+    ctx.fillRect(5, 13, 2, 2);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(6, 9, 1, 4);
+
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(2 + legA, 16, 3, 3);
+    ctx.fillRect(7 + legB, 16, 3, 3);
+    ctx.fillRect(1 + legA, 18, 5, 1);
+    ctx.fillRect(7 + legB, 18, 5, 1);
+
+    if (entity.stun > 0) {
+      const y = -7 - (Math.floor(time * 8) % 2);
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(1, y, 3, 1);
+      ctx.fillRect(2, y - 1, 1, 3);
+      ctx.fillRect(8, y - 2, 3, 1);
+      ctx.fillRect(9, y - 3, 1, 3);
+    }
+    ctx.restore();
+  }
+
+  function drawEgg(egg) {
+    ctx.save();
+    ctx.translate(Math.round(egg.x + 3), Math.round(egg.y + 4));
+    ctx.rotate(egg.angle);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(-2, -4, 4, 1);
+    ctx.fillRect(-3, -3, 6, 5);
+    ctx.fillRect(-2, 2, 4, 2);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(-2, -2, 1, 2);
+    ctx.restore();
+  }
+
+  function drawWorldLabels() {
+    const definition = LEVELS[currentLevel];
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 7px 'Courier New', monospace";
+    ctx.fillText("НАЧАЛО СМЕНЫ", 28, 214);
+    ctx.fillText("НЕ СТОЯТЬ. РАБОТАТЬ.", Math.floor(worldWidth * 0.34), 214);
+    ctx.fillText("СВЕТ — ЭТО РЕСУРС КОМПАНИИ", Math.max(600, lamp.x - 90), 214);
+    ctx.font = "bold 10px 'Courier New', monospace";
+    ctx.fillText(definition.name, Math.floor(worldWidth * 0.43), 82);
+    ctx.fillRect(Math.floor(worldWidth * 0.43), 95, Math.min(180, definition.name.length * 6), 1);
+  }
+
+  function drawTargetIndicator() {
+    if (!player || mode === "menu" || mode === "help") return;
+    const targetX = player.hasLamp ? door.x + door.w / 2 : lamp.x + lamp.w / 2;
+    const screenX = targetX - camera.x;
+    if (screenX > 25 && screenX < WIDTH - 25) return;
+
+    const right = screenX >= WIDTH - 25;
+    const x = right ? WIDTH - 19 : 19;
+    const y = 130;
+    ctx.fillStyle = "#000";
+    ctx.fillRect(x - 15, y - 15, 30, 31);
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x - 15.5, y - 15.5, 31, 32);
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 6px 'Courier New', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(player.hasLamp ? "ВЫХОД" : "СВЕТ", x, y - 10);
+    ctx.font = "bold 16px 'Courier New', monospace";
+    ctx.fillText(right ? "→" : "←", x, y + 1);
+    ctx.textAlign = "left";
+  }
+
+  function drawLevel(time) {
+    drawSky(camera.x, time);
+    const shakeX = shake > 0 ? Math.round((Math.random() - 0.5) * shake) : 0;
+    const shakeY = shake > 0 ? Math.round((Math.random() - 0.5) * shake) : 0;
+
+    ctx.save();
+    ctx.translate(-Math.floor(camera.x) + shakeX, shakeY);
+
+    drawWorldLabels();
+    for (const ground of grounds) drawGround(ground);
+    for (const ledge of ledges) drawLedge(ledge);
+    drawDoor(time);
+    drawLampObjective(time);
+
+    if (boss) {
+      drawBoss(boss, time);
+      if (Math.abs(boss.x - player.x) < 180 && boss.stun <= 0) {
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 5px 'Courier New', monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("УЛЬТРАБОСС", boss.x + boss.w / 2, boss.y - 7);
+        ctx.textAlign = "left";
+      }
+    }
+
+    if (player) drawPlayer(player, time, player.hasLamp);
+    for (const egg of eggs) drawEgg(egg);
+
+    ctx.fillStyle = "#fff";
+    for (const particle of particles) {
+      ctx.fillRect(Math.round(particle.x), Math.round(particle.y), particle.size, particle.size);
+    }
+
+    ctx.restore();
+    drawTargetIndicator();
+  }
+
+  function drawMenuScene(time) {
+    drawSky(time * 7, time, true);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 232, WIDTH, 3);
+    for (let x = 0; x < WIDTH; x += 16) {
+      ctx.fillRect(x, 239, 8, 1);
+      ctx.fillRect(x + 4, 246, 1, 1);
+    }
+
+    const fakePlayer = {
+      x: 370 + Math.sin(time * 0.7) * 5,
+      y: 210,
+      w: 12,
+      h: 22,
+      vx: 90,
+      vy: 0,
+      facing: 1,
+      grounded: true,
+      invulnerable: 0
+    };
+    const fakeBoss = {
+      x: 327 + Math.sin(time * 0.7) * 5,
+      y: 213,
+      w: 12,
+      h: 19,
+      vx: 80,
+      facing: 1,
+      grounded: true,
+      stun: 0
+    };
+    drawBoss(fakeBoss, time);
+    drawPlayer(fakePlayer, time, true);
+  }
+
+  function render(time) {
+    if (mode === "menu" || mode === "help" || mode === "levels") drawMenuScene(time);
+    else drawLevel(time);
+  }
+
+  function frame(now) {
+    const delta = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+
+    if (mode === "playing") {
+      accumulator += delta;
+      while (accumulator >= STEP) {
+        update(STEP);
+        accumulator -= STEP;
+        if (mode !== "playing") {
+          accumulator = 0;
+          break;
+        }
+      }
+    } else {
+      accumulator = 0;
+    }
+
+    render(now / 1000);
+    requestAnimationFrame(frame);
+  }
+
+  function pressAction(action) {
+    if (mode !== "playing") return;
+    if (action === "left") input.left = true;
+    if (action === "right") input.right = true;
+    if (action === "jump") {
+      input.jump = true;
+      input.jumpBuffer = 0.13;
+    }
+    if (action === "throw") input.throwQueued = true;
+  }
+
+  function releaseAction(action) {
+    if (action === "left") input.left = false;
+    if (action === "right") input.right = false;
+    if (action === "jump") input.jump = false;
+  }
+
+  const keyActions = {
+    ArrowLeft: "left",
+    KeyA: "left",
+    ArrowRight: "right",
+    KeyD: "right",
+    ArrowUp: "jump",
+    KeyW: "jump",
+    Space: "jump",
+    KeyX: "throw",
+    KeyK: "throw"
+  };
+
+  window.addEventListener("keydown", (event) => {
+    if (mode === "guess") {
+      if (event.code === "Digit1" || event.code === "Numpad1") answerGuess("telegram");
+      if (event.code === "Digit2" || event.code === "Numpad2") answerGuess("whatsapp");
+      return;
+    }
+
+    if (mode === "menu" && (event.code === "Enter" || event.code === "Space")) {
+      event.preventDefault();
+      startGame();
+      return;
+    }
+
+    if ((mode === "won" || mode === "lost") && event.code === "Enter") {
+      startGame();
+      return;
+    }
+
+    if ((mode === "help" || mode === "levels") && event.code === "Escape") {
+      showMenu();
+      return;
+    }
+
+    if (mode === "paused" && (event.code === "Escape" || event.code === "KeyP")) {
+      event.preventDefault();
+      resumeGame();
+      return;
+    }
+
+    if (mode !== "playing") return;
+
+    if (event.code === "Escape" || event.code === "KeyP") {
+      event.preventDefault();
+      pauseGame();
+      return;
+    }
+    if (event.code === "KeyR") {
+      startGame();
+      return;
+    }
+    if (event.code === "KeyM") {
+      toggleSound();
+      return;
+    }
+
+    const action = keyActions[event.code];
+    if (action) {
+      event.preventDefault();
+      if (!event.repeat || action === "left" || action === "right") pressAction(action);
+    }
+  });
+
+  window.addEventListener("keyup", (event) => {
+    const action = keyActions[event.code];
+    if (action && action !== "throw") releaseAction(action);
+  });
+
+  window.addEventListener("blur", () => {
+    if (mode === "playing") pauseGame();
+    clearInput();
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && mode === "playing") pauseGame();
+  });
+
+  document.querySelectorAll(".touch-controls button").forEach((button) => {
+    const action = button.dataset.action;
+    button.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      button.classList.add("is-pressed");
+      pressAction(action);
+    });
+    const release = (event) => {
+      event.preventDefault();
+      button.classList.remove("is-pressed");
+      releaseAction(action);
+    };
+    button.addEventListener("pointerup", release);
+    button.addEventListener("pointercancel", release);
+    button.addEventListener("contextmenu", (event) => event.preventDefault());
+  });
+
+  document.getElementById("start-button").addEventListener("click", () => startGame());
+  document.getElementById("help-start-button").addEventListener("click", () => startGame());
+  document.getElementById("help-button").addEventListener("click", showHelp);
+  document.getElementById("help-back-button").addEventListener("click", showMenu);
+  document.getElementById("level-select-button").addEventListener("click", showLevels);
+  document.getElementById("levels-back-button").addEventListener("click", showMenu);
+  document.getElementById("pause-button").addEventListener("click", pauseGame);
+  document.getElementById("sound-button").addEventListener("click", toggleSound);
+  document.getElementById("resume-button").addEventListener("click", resumeGame);
+  document.getElementById("pause-restart-button").addEventListener("click", () => startGame());
+  document.getElementById("pause-levels-button").addEventListener("click", showLevels);
+  document.getElementById("pause-menu-button").addEventListener("click", showMenu);
+  document.getElementById("telegram-button").addEventListener("click", () => answerGuess("telegram"));
+  document.getElementById("whatsapp-button").addEventListener("click", () => answerGuess("whatsapp"));
+  document.getElementById("next-level-button").addEventListener("click", () => startGame(currentLevel + 1));
+  document.getElementById("restart-button").addEventListener("click", () => startGame());
+  document.getElementById("result-menu-button").addEventListener("click", showMenu);
+
+  showMenu();
+  requestAnimationFrame(frame);
+})();

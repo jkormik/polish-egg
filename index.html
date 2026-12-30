@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="POLISH EGG — чёрно-белая пиксельная игра о светильнике, яйцах и ультрабоссе.">
+  <title>POLISH EGG</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <div class="topline" aria-hidden="true">
+      <span>1-BIT OFFICE ESCAPE</span>
+      <span>NO COLOR. NO MERCY.</span>
+    </div>
+
+    <div class="game-frame" id="game-frame">
+      <canvas id="game" width="480" height="270" aria-label="Игровой уровень POLISH EGG"></canvas>
+
+      <section class="screen menu-screen" id="menu-screen" aria-labelledby="game-title">
+        <div class="menu-copy">
+          <p class="eyebrow">АНТИОФИСНАЯ АРКАДА</p>
+          <h1 id="game-title"><span>POLISH</span><span class="title-egg">EGG<i aria-hidden="true"></i></span></h1>
+          <p class="tagline">Забери свет. Оставь начальство в темноте.</p>
+          <div class="menu-actions">
+            <button class="button button-primary" id="start-button" type="button">
+              <span>НАЧАТЬ СМЕНУ</span><b aria-hidden="true">→</b>
+            </button>
+            <button class="button" id="level-select-button" type="button">УРОВНИ</button>
+            <button class="button" id="help-button" type="button">КАК ИГРАТЬ</button>
+          </div>
+        </div>
+        <div class="level-stamp" aria-label="Выбранный уровень">
+          <span>УРОВЕНЬ</span>
+          <strong id="menu-level-number">01</strong>
+          <small id="menu-level-name">ПОСЛЕДНИЙ СВЕТ</small>
+        </div>
+        <p class="menu-hint">A/D — БЕГ <i>·</i> SPACE — ПРЫЖОК <i>·</i> X — ЯЙЦО</p>
+      </section>
+
+      <section class="screen panel-screen" id="levels-screen" hidden aria-labelledby="levels-title">
+        <div class="panel levels-panel">
+          <div class="levels-heading">
+            <div>
+              <p class="eyebrow">КАРТА СМЕН / 20 УРОВНЕЙ</p>
+              <h2 id="levels-title">ВЫБОР УРОВНЯ</h2>
+            </div>
+            <strong id="progress-label">01 / 20</strong>
+          </div>
+          <div class="level-grid" id="level-grid"></div>
+          <p class="warning">Пройди уровень, чтобы открыть следующий. Прогресс сохраняется в браузере.</p>
+          <div class="panel-actions">
+            <button class="button" id="levels-back-button" type="button">НАЗАД</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen panel-screen" id="help-screen" hidden aria-labelledby="help-title">
+        <div class="panel help-panel">
+          <p class="eyebrow">ИНСТРУКТАЖ / 01</p>
+          <h2 id="help-title">НЕ ДАЙ СЕБЯ ПОЙМАТЬ</h2>
+          <ol class="mission-list">
+            <li><b>01</b><span>Доберись до светильника и возьми его.</span></li>
+            <li><b>02</b><span>Отнеси светильник к двери с надписью «ВЫХОД».</span></li>
+            <li><b>03</b><span>Бросай яйца в ультрабосса. Оглушение длится 1 секунду.</span></li>
+          </ol>
+          <div class="controls-grid">
+            <span><kbd>A</kbd><kbd>D</kbd> или <kbd>←</kbd><kbd>→</kbd><em>бег</em></span>
+            <span><kbd>SPACE</kbd> / <kbd>W</kbd><em>прыжок</em></span>
+            <span><kbd>X</kbd> / <kbd>K</kbd><em>бросить яйцо</em></span>
+            <span><kbd>ESC</kbd> / <kbd>P</kbd><em>пауза</em></span>
+          </div>
+          <p class="warning">Если поймают — угадай мессенджер. Это твой единственный шанс убежать.</p>
+          <div class="panel-actions">
+            <button class="button button-primary" id="help-start-button" type="button">ПОНЯТНО. НАЧАТЬ</button>
+            <button class="button" id="help-back-button" type="button">НАЗАД</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="hud" id="hud" hidden>
+        <div class="hud-left">
+          <span class="hud-level" id="hud-level">01 / ПОСЛЕДНИЙ СВЕТ</span>
+          <strong id="objective">НАЙДИ СВЕТИЛЬНИК</strong>
+        </div>
+        <div class="hud-right">
+          <div class="egg-meter" id="egg-meter" title="Готовность яйца">
+            <span class="egg-icon" aria-hidden="true"></span>
+            <span id="egg-status">ГОТОВО</span>
+            <i><b id="egg-progress"></b></i>
+          </div>
+          <button class="icon-button" id="sound-button" type="button" aria-label="Выключить звук">ЗВУК: ДА</button>
+          <button class="icon-button" id="pause-button" type="button" aria-label="Поставить игру на паузу">II</button>
+        </div>
+      </div>
+
+      <div class="boss-speech" id="boss-speech" role="status" hidden>
+        <b>УЛЬТРАБОСС</b>
+        <span id="boss-speech-text"></span>
+      </div>
+
+      <div class="toast" id="toast" role="status" hidden></div>
+
+      <section class="screen panel-screen shade" id="pause-screen" hidden aria-labelledby="pause-title">
+        <div class="panel compact-panel">
+          <p class="eyebrow">СМЕНА ПРИОСТАНОВЛЕНА</p>
+          <h2 id="pause-title">ПАУЗА</h2>
+          <p>Ультрабосс тоже ждёт. Пока.</p>
+          <div class="stack-actions">
+            <button class="button button-primary" id="resume-button" type="button">ПРОДОЛЖИТЬ</button>
+            <button class="button" id="pause-restart-button" type="button">НАЧАТЬ ЗАНОВО</button>
+            <button class="button" id="pause-levels-button" type="button">ВЫБОР УРОВНЯ</button>
+            <button class="button" id="pause-menu-button" type="button">В ГЛАВНОЕ МЕНЮ</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen panel-screen shade" id="guess-screen" hidden aria-labelledby="guess-title">
+        <div class="panel guess-panel">
+          <div class="caught-label">ТЕБЯ ПОЙМАЛИ</div>
+          <div class="boss-portrait" aria-hidden="true">
+            <span class="portrait-hair"></span>
+            <span class="portrait-glasses"></span>
+            <span class="portrait-mouth"></span>
+          </div>
+          <p class="eyebrow">УЛЬТРАБОСС СПРАШИВАЕТ</p>
+          <h2 id="guess-title">«ТЫ ЧИТАЛ ЗАДАНИЕ,<br>КОТОРОЕ Я ТЕБЕ НАПИСАЛ<br>В МЕССЕНДЖЕРЕ?»</h2>
+          <p class="guess-question">В каком мессенджере он его написал?</p>
+          <div class="messenger-actions">
+            <button class="button messenger-button" id="telegram-button" type="button"><small>1</small><span>ТЕЛЕГРАМ</span></button>
+            <button class="button messenger-button" id="whatsapp-button" type="button"><small>2</small><span>ВОТСАП</span></button>
+          </div>
+          <p class="warning">ОДИН ОТВЕТ. ДРУГОГО ШАНСА НЕ БУДЕТ.</p>
+        </div>
+      </section>
+
+      <section class="screen panel-screen shade" id="result-screen" hidden aria-labelledby="result-title">
+        <div class="panel compact-panel result-panel">
+          <p class="eyebrow" id="result-eyebrow">СМЕНА ОКОНЧЕНА</p>
+          <h2 id="result-title">СВЕТ СПАСЁН</h2>
+          <p id="result-description">Ты вышел. Ультрабосс остался в темноте.</p>
+          <div class="stats" id="result-stats">
+            <span><small>ВРЕМЯ</small><b id="stat-time">00:00</b></span>
+            <span><small>БРОСКИ</small><b id="stat-eggs">0</b></span>
+            <span><small>ПОБЕГИ</small><b id="stat-escapes">0</b></span>
+          </div>
+          <div class="stack-actions">
+            <button class="button button-primary" id="next-level-button" type="button" hidden>СЛЕДУЮЩИЙ УРОВЕНЬ →</button>
+            <button class="button button-primary" id="restart-button" type="button">ЕЩЁ РАЗ</button>
+            <button class="button" id="result-menu-button" type="button">В ГЛАВНОЕ МЕНЮ</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="touch-controls" id="touch-controls" hidden aria-label="Сенсорное управление">
+        <div class="touch-move">
+          <button type="button" data-action="left" aria-label="Бежать влево">←</button>
+          <button type="button" data-action="right" aria-label="Бежать вправо">→</button>
+        </div>
+        <div class="touch-action">
+          <button type="button" data-action="jump" aria-label="Прыгнуть">↑<small>ПРЫЖОК</small></button>
+          <button type="button" data-action="throw" aria-label="Бросить яйцо">●<small>ЯЙЦО</small></button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="footer-line">
+      <span>POLISH EGG / 2026</span>
+      <span>СДЕЛАНО ИЗ ПИКСЕЛЕЙ И НЕРАБОЧЕГО НАСТРОЕНИЯ</span>
+    </footer>
+  </main>
+
+  <script src="levels.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+# Private source screenshots. Do not publish them with the game.
+/WhatsApp Image*.jpeg
+/WhatsApp Image*.jpg
+/WhatsApp Image*.png
+
+# Windows and macOS files.
+Thumbs.db
+.DS_Store
