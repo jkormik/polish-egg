@@ -37,6 +37,8 @@
     eggProgress: document.getElementById("egg-progress"),
     speech: document.getElementById("boss-speech"),
     speechText: document.getElementById("boss-speech-text"),
+    playerSpeech: document.getElementById("player-speech"),
+    playerSpeechText: document.getElementById("player-speech-text"),
     toast: document.getElementById("toast"),
     sound: document.getElementById("sound-button"),
     resultEyebrow: document.getElementById("result-eyebrow"),
@@ -150,6 +152,12 @@
   let speechCountdown = 0;
   let speechVisible = 0;
   let lastPhrase = -1;
+  let idleTime = 0;
+  let idleAnnounced = false;
+  let idleShouting = false;
+  let writeCountdown = 0;
+  let playerSpeechVisible = 0;
+  let bossIsWriting = false;
   let toastVisible = 0;
   let doorHintCooldown = 0;
   let muted = false;
@@ -342,6 +350,7 @@
     ui.hud.hidden = true;
     ui.touch.hidden = true;
     ui.speech.hidden = true;
+    ui.playerSpeech.hidden = true;
     ui.toast.hidden = true;
     clearInput();
   }
@@ -354,6 +363,7 @@
     ui.hud.hidden = true;
     ui.touch.hidden = true;
     ui.speech.hidden = true;
+    ui.playerSpeech.hidden = true;
     ui.toast.hidden = true;
     clearInput();
   }
@@ -379,6 +389,12 @@
     speechCountdown = 2.2;
     speechVisible = 0;
     lastPhrase = -1;
+    idleTime = 0;
+    idleAnnounced = false;
+    idleShouting = false;
+    writeCountdown = 0;
+    playerSpeechVisible = 0;
+    bossIsWriting = false;
     toastVisible = 0;
     doorHintCooldown = 0;
     clearInput();
@@ -397,6 +413,7 @@
     ui.hud.hidden = false;
     ui.touch.hidden = false;
     ui.speech.hidden = true;
+    ui.playerSpeech.hidden = true;
     showToast("НАЙДИ СВЕТИЛЬНИК. НЕ ДАЙ УЛЬТРАБОССУ СЕБЯ ПОЙМАТЬ.", 3.2);
     playSound("start");
   }
@@ -423,11 +440,18 @@
     toastVisible = duration;
   }
 
-  function showBossPhrase(text, duration = 3.8) {
+  function showBossPhrase(text, duration = 3.8, isWrite = false) {
     ui.speechText.textContent = text;
     ui.speech.classList.toggle("is-long", text.length > 85);
     ui.speech.hidden = false;
+    bossIsWriting = isWrite;
     speechVisible = Math.max(duration, Math.min(7, text.length * 0.045));
+  }
+
+  function showPlayerPhrase(text, duration = 3.4) {
+    ui.playerSpeechText.textContent = text;
+    ui.playerSpeech.hidden = false;
+    playerSpeechVisible = duration;
   }
 
   function chooseBossPhrase() {
@@ -457,6 +481,7 @@
     ui.guess.hidden = false;
     ui.touch.hidden = true;
     ui.speech.hidden = true;
+    ui.playerSpeech.hidden = true;
     ui.toast.hidden = true;
     shake = 5;
     playSound("caught");
@@ -501,6 +526,7 @@
     ui.result.hidden = false;
     ui.touch.hidden = true;
     ui.speech.hidden = true;
+    ui.playerSpeech.hidden = true;
     ui.toast.hidden = true;
     ui.nextLevel.hidden = true;
 
@@ -861,16 +887,61 @@
     }
   }
 
+  function updateIdle(dt) {
+    const standingStill = player.grounded && Math.abs(player.vx) < 1.5 && !input.left && !input.right;
+
+    if (!standingStill) {
+      idleTime = 0;
+      idleAnnounced = false;
+      idleShouting = false;
+      writeCountdown = 0;
+      playerSpeechVisible = 0;
+      ui.playerSpeech.hidden = true;
+
+      if (bossIsWriting) {
+        bossIsWriting = false;
+        speechVisible = 0;
+        ui.speech.hidden = true;
+        speechCountdown = Math.max(speechCountdown, 1.5);
+      }
+      return;
+    }
+
+    idleTime += dt;
+    if (idleTime < 4) return;
+
+    if (!idleAnnounced) {
+      idleAnnounced = true;
+      showPlayerPhrase("ЧЕ, КАРАПУЗ, ДОПРЫГНУТЬ НЕ МОЖЕШЬ?");
+    }
+
+    if (!idleShouting) {
+      idleShouting = true;
+      writeCountdown = 0;
+    }
+
+    writeCountdown -= dt;
+    if (writeCountdown <= 0) {
+      showBossPhrase("ПИШИ", 0.82, true);
+      writeCountdown = 1;
+    }
+  }
+
   function updateSpeech(dt) {
     if (speechVisible > 0) {
       speechVisible -= dt;
       if (speechVisible <= 0) ui.speech.hidden = true;
-    } else {
+    } else if (!idleShouting) {
       speechCountdown -= dt;
       if (speechCountdown <= 0) {
         chooseBossPhrase();
         speechCountdown = 6.5 + Math.random() * 3;
       }
+    }
+
+    if (playerSpeechVisible > 0) {
+      playerSpeechVisible -= dt;
+      if (playerSpeechVisible <= 0) ui.playerSpeech.hidden = true;
     }
 
     if (toastVisible > 0) {
@@ -894,6 +965,7 @@
     if (mode !== "playing") return;
     updateEggs(dt);
     updateParticles(dt);
+    updateIdle(dt);
     updateSpeech(dt);
 
     const targetCamera = clamp(player.x + player.w / 2 - WIDTH * 0.4, 0, worldWidth - WIDTH);
@@ -1215,7 +1287,7 @@
 
     if (boss) {
       drawBoss(boss, time);
-      if (Math.abs(boss.x - player.x) < 180 && boss.stun <= 0) {
+      if (Math.abs(boss.x - player.x) < 180 && boss.stun <= 0 && ui.speech.hidden) {
         ctx.fillStyle = "#fff";
         ctx.font = "bold 5px 'Courier New', monospace";
         ctx.textAlign = "center";
@@ -1270,9 +1342,42 @@
     drawPlayer(fakePlayer, time, true);
   }
 
+  function positionComicSpeech(element, entity) {
+    if (element.hidden || !entity) return;
+
+    const viewWidth = canvas.clientWidth;
+    const viewHeight = canvas.clientHeight;
+    const scaleX = viewWidth / WIDTH;
+    const scaleY = viewHeight / HEIGHT;
+    const anchorX = (entity.x + entity.w / 2 - camera.x) * scaleX;
+    const anchorY = entity.y * scaleY;
+    const bubbleWidth = element.offsetWidth;
+    const bubbleHeight = element.offsetHeight;
+    const gap = Math.max(11, 13 * scaleY);
+    const minimumTop = Math.min(54, viewHeight * 0.2);
+
+    const left = clamp(anchorX - bubbleWidth / 2, 8, Math.max(8, viewWidth - bubbleWidth - 8));
+    const aboveTop = anchorY - bubbleHeight - gap;
+    const below = aboveTop < minimumTop;
+    const preferredTop = below ? (entity.y + entity.h) * scaleY + gap : aboveTop;
+    const top = clamp(preferredTop, 8, Math.max(8, viewHeight - bubbleHeight - 8));
+    const tailX = clamp(anchorX - left, 20, bubbleWidth - 20);
+
+    element.style.left = `${Math.round(left)}px`;
+    element.style.top = `${Math.round(top)}px`;
+    element.style.setProperty("--tail-x", `${Math.round(tailX)}px`);
+    element.classList.toggle("bubble-below", below);
+  }
+
+  function positionComicBubbles() {
+    positionComicSpeech(ui.speech, boss);
+    positionComicSpeech(ui.playerSpeech, player);
+  }
+
   function render(time) {
     if (mode === "menu" || mode === "help" || mode === "levels") drawMenuScene(time);
     else drawLevel(time);
+    positionComicBubbles();
   }
 
   function frame(now) {

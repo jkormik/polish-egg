@@ -572,55 +572,74 @@ kbd {
   color: var(--black);
 }
 
-.boss-speech {
+.comic-speech {
+  --tail-x: 50%;
   position: absolute;
   z-index: 6;
-  top: clamp(54px, 8vw, 88px);
-  right: clamp(8px, 1.4vw, 16px);
+  top: 0;
+  left: 0;
   display: grid;
-  width: min(255px, 44%);
-  padding: 9px 11px;
+  width: max-content;
+  min-width: 70px;
+  max-width: min(270px, 48%);
+  padding: 10px 15px;
   border: 2px solid var(--black);
+  border-radius: 46% 54% 48% 52% / 52% 48% 55% 45%;
   outline: 2px solid var(--white);
   background: var(--white);
   color: var(--black);
+  text-align: center;
   pointer-events: none;
   animation: speech-in 120ms steps(2, end);
 }
 
-.boss-speech::after {
+.comic-speech::after {
   content: "";
   position: absolute;
-  right: 18px;
-  bottom: -9px;
-  width: 10px;
-  height: 10px;
+  bottom: -8px;
+  left: calc(var(--tail-x) - 7px);
+  width: 12px;
+  height: 12px;
   border-right: 2px solid var(--black);
   border-bottom: 2px solid var(--black);
   background: var(--white);
   transform: rotate(45deg);
 }
 
-.boss-speech b {
-  margin-bottom: 4px;
+.comic-speech.bubble-below::after {
+  top: -8px;
+  bottom: auto;
+  border: 0;
+  border-top: 2px solid var(--black);
+  border-left: 2px solid var(--black);
+}
+
+.comic-speech b {
+  margin-bottom: 3px;
   font-size: clamp(7px, .8vw, 10px);
   letter-spacing: 1px;
 }
 
-.boss-speech span {
+.comic-speech span {
+  overflow-wrap: anywhere;
   font-size: clamp(8px, 1vw, 12px);
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.3;
   text-transform: uppercase;
 }
 
 .boss-speech.is-long {
-  width: min(320px, 56%);
+  width: min(320px, 58%);
+  max-width: 58%;
 }
 
 .boss-speech.is-long span {
   font-size: clamp(7px, .85vw, 10px);
-  line-height: 1.3;
+  line-height: 1.25;
+}
+
+.player-speech {
+  max-width: min(245px, 46%);
 }
 
 .toast {
