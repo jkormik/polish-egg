@@ -9,6 +9,7 @@
   const LEVELS = window.POLISH_EGG_LEVELS || [];
   const SAVE_KEY = "polish-egg-progress-v1";
   const DIFFICULTY_KEY = "polish-egg-difficulty-v1";
+  const mobileInteractionQuery = window.matchMedia("(pointer: coarse), (max-width: 720px)");
   let worldWidth = LEVELS[0]?.width || 1560;
   const FLOOR_Y = 232;
   const GRAVITY = 950;
@@ -709,6 +710,13 @@
 
   function showToast(text, duration = 2) {
     ui.toast.textContent = text;
+    if (mobileInteractionQuery.matches) {
+      addDialogueEntry("ИГРА", text);
+      ui.dialogueLog.hidden = false;
+      ui.toast.hidden = true;
+      toastVisible = 0;
+      return;
+    }
     ui.toast.hidden = false;
     toastVisible = duration;
   }
@@ -718,17 +726,21 @@
     const author = document.createElement("b");
     const message = document.createElement("span");
     entry.className = "dialogue-entry";
-    entry.dataset.speaker = speaker === "ТЫ" ? "player" : "boss";
+    entry.dataset.speaker = speaker === "ТЫ" ? "player" : speaker === "ИГРА" ? "system" : "boss";
     author.textContent = `${speaker}:`;
     message.textContent = text;
     entry.append(author, message);
-    ui.dialogueEntries.append(entry);
 
-    const entryLimit = canvas.clientWidth < 600 ? 3 : 4;
+    const mobile = mobileInteractionQuery.matches;
+    if (mobile) ui.dialogueEntries.prepend(entry);
+    else ui.dialogueEntries.append(entry);
+
+    const entryLimit = mobile ? 3 : 4;
     while (ui.dialogueEntries.children.length > entryLimit) {
-      ui.dialogueEntries.firstElementChild.remove();
+      if (mobile) ui.dialogueEntries.lastElementChild.remove();
+      else ui.dialogueEntries.firstElementChild.remove();
     }
-    ui.dialogueEntries.scrollTop = ui.dialogueEntries.scrollHeight;
+    ui.dialogueEntries.scrollTop = mobile ? 0 : ui.dialogueEntries.scrollHeight;
   }
 
   function showBossPhrase(text, duration = 3.8, isWrite = false) {

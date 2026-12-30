@@ -650,6 +650,16 @@ kbd {
   border-left-width: 4px;
 }
 
+.dialogue-entry[data-speaker="system"] {
+  border-left-style: dashed;
+}
+
+.dialogue-entry[data-speaker="system"] b {
+  padding: 1px 4px;
+  background: var(--white);
+  color: var(--black);
+}
+
 .comic-speech {
   --tail-x: 50%;
   position: absolute;
@@ -1110,6 +1120,14 @@ kbd {
 }
 
 @media (pointer: coarse), (max-width: 720px) {
+  *,
+  *::before,
+  *::after {
+    -webkit-user-select: none !important;
+    user-select: none !important;
+    -webkit-touch-callout: none !important;
+  }
+
   .comic-speech {
     display: none !important;
   }
