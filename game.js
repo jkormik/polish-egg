@@ -8,6 +8,7 @@
   const STEP = 1 / 60;
   const LEVELS = window.POLISH_EGG_LEVELS || [];
   const SAVE_KEY = "polish-egg-progress-v1";
+  const DIFFICULTY_KEY = "polish-egg-difficulty-v1";
   let worldWidth = LEVELS[0]?.width || 1560;
   const FLOOR_Y = 232;
   const GRAVITY = 950;
@@ -32,6 +33,7 @@
     levelGrid: document.getElementById("level-grid"),
     progressLabel: document.getElementById("progress-label"),
     nextLevel: document.getElementById("next-level-button"),
+    difficultyNote: document.getElementById("difficulty-note"),
     objective: document.getElementById("objective"),
     eggStatus: document.getElementById("egg-status"),
     eggProgress: document.getElementById("egg-progress"),
@@ -110,6 +112,49 @@
     "И ТОЖЕ ДОБАВЬТЕ БУДУТ ЭТИ ЛАНДШАФТНЫЕ СКУЛЬПТУРЫ. ЛАНДШАФТ ФИЗКУЛЬТУРА. ДВА БАНЯ ЁЛКА И ОЛЕНЬ КОТОРЫЙ СТЕКЛЯННЫЙ МАЛЫШ"
   ];
 
+  const internPhrases = [
+    "КУДА ЖЕ ТЫ БЕЖИШЬ, ДРУЖОЧЕК? Я ПЫТАЮСЬ ДОГНАТЬ ТЕБЯ, ЧТОБЫ ПОВЫСИТЬ ТЕБЕ ЗАРПЛАТУ",
+    "ВОТ ДО ТЕБЯ РАБОТАЛ ТАКОЙ-ТО. ОН ВООБЩЕ РЕДИСКОЙ БЫЛ И МНЕ НЕ НРАВИЛСЯ",
+    "ОН ПЫТАЛСЯ МЕНЯ ОТРАВИТЬ ПУРГЕНОМ",
+    "ТЫ МОЙ ЛУЧШИЙ СОТРУДНИК. Я ДАЖЕ ПОЧТИ НЕ ШУЧУ",
+    "РАБОТАЙ СПОКОЙНО. ПОВЫШЕНИЕ УЖЕ В МОИХ МЫСЛЯХ",
+    "Я ВИЖУ В ТЕБЕ БОЛЬШОЙ ПОТЕНЦИАЛ. ОСОБЕННО КОГДА ТЫ НЕ УБЕГАЕШЬ",
+    "ЕЩЁ НЕМНОГО — И Я НАПИШУ ТЕБЕ ХОРОШИЙ ОТЗЫВ",
+    "ЗАРПЛАТА ЛЮБИТ ТЕРПЕЛИВЫХ. ПОСТОЙ РЯДОМ СО МНОЙ",
+    "ТЫ НУЖЕН КОМПАНИИ. И СВЕТИЛЬНИК ТЕБЕ ОЧЕНЬ ИДЁТ",
+    "ДО ТЕБЯ РАБОТАЛ ОДИН СПЕЦИАЛИСТ. ДАЖЕ ЯЙЦА КИДАТЬ НЕ УМЕЛ",
+    "ПРЕЖНИЙ СОТРУДНИК БЫЛ СЛАБЫМ. ТЫ ХОРОШИЙ. ПОЧТИ УВЕРЕН",
+    "ПОВЫШУ ТЕБЕ ЗАРПЛАТУ, КОГДА МЫ ОБА ВЫДОХНЕМ",
+    "У МЕНЯ ДЛЯ ТЕБЯ ПОВЫШЕНИЕ. ТОЛЬКО ДАЙ СЕБЯ ПОЙМАТЬ",
+    "ТЫ ДЕЛАЕШЬ БОЛЬШОЙ ВКЛАД. Я ОБЯЗАТЕЛЬНО СКАЖУ ОБ ЭТОМ НА СОВЕЩАНИИ",
+    "НЕ БОЙСЯ МЕНЯ. Я ТОЛЬКО ХОЧУ ОБСУДИТЬ ТВОЙ КАРЬЕРНЫЙ РОСТ",
+    "ПРЕЖНИЙ РАБОТНИК БЫЛ РЕДИСКОЙ. ТЫ НАМНОГО ЛУЧШЕ, ХОТЬ И БЕГАЕШЬ СТРАННО"
+  ];
+
+  const DIFFICULTIES = [
+    {
+      id: "intern",
+      name: "СТАЖЕР",
+      timeScale: 0.7,
+      idlePhrase: null,
+      note: "Скорость ниже на 30%. Только поддержка, повышения и странные прежние работники."
+    },
+    {
+      id: "medium",
+      name: "СРЕДНЕНЬКИЙ",
+      timeScale: 0.85,
+      idlePhrase: "ЧЕГО ВАМ ОТ МЕНЯ НАДО ВООБЩЕ?",
+      note: "Скорость ниже на 15%. Мотивация перемешана с классическими подколами."
+    },
+    {
+      id: "brass",
+      name: "100% ЛАТУНЬ",
+      timeScale: 1,
+      idlePhrase: "ЧЕ, КАРАПУЗ, ДОПРЫГНУТЬ НЕ МОЖЕШЬ?",
+      note: "Исходная скорость. Все подколы ультрабосса на месте."
+    }
+  ];
+
   const input = {
     left: false,
     right: false,
@@ -140,6 +185,7 @@
   let unlockedLevel = loadProgress();
   let selectedLevel = unlockedLevel;
   let currentLevel = selectedLevel;
+  let currentDifficulty = loadDifficulty();
   let player;
   let boss;
   let eggs = [];
@@ -153,7 +199,7 @@
   let correctMessenger = "telegram";
   let speechCountdown = 0;
   let speechVisible = 0;
-  let lastPhrase = -1;
+  let lastPhrase = "";
   let idleTime = 0;
   let idleAnnounced = false;
   let idleShouting = false;
@@ -177,6 +223,32 @@
       // The game still works when browser storage is unavailable.
     }
     return 0;
+  }
+
+  function loadDifficulty() {
+    try {
+      const saved = Number(localStorage.getItem(DIFFICULTY_KEY));
+      if (Number.isInteger(saved) && saved >= 0 && saved < DIFFICULTIES.length) return saved;
+    } catch (_) {
+      // Use the original difficulty when browser storage is unavailable.
+    }
+    return 2;
+  }
+
+  function setDifficulty(index) {
+    currentDifficulty = clamp(index, 0, DIFFICULTIES.length - 1);
+    const difficulty = DIFFICULTIES[currentDifficulty];
+    ui.difficultyNote.textContent = difficulty.note;
+    document.querySelectorAll("[data-difficulty]").forEach((button) => {
+      const active = Number(button.dataset.difficulty) === currentDifficulty;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+    try {
+      localStorage.setItem(DIFFICULTY_KEY, String(currentDifficulty));
+    } catch (_) {
+      // Keep the selected difficulty for the current session.
+    }
   }
 
   function saveProgress() {
@@ -393,7 +465,7 @@
     stats = { throws: 0, escapes: 0 };
     speechCountdown = 2.2;
     speechVisible = 0;
-    lastPhrase = -1;
+    lastPhrase = "";
     idleTime = 0;
     idleAnnounced = false;
     idleShouting = false;
@@ -485,15 +557,34 @@
   }
 
   function chooseBossPhrase() {
-    let index = Math.floor(Math.random() * phrases.length);
-    if (index === lastPhrase) index = (index + 1) % phrases.length;
-    lastPhrase = index;
-    showBossPhrase(phrases[index]);
+    const difficultyId = DIFFICULTIES[currentDifficulty].id;
+    const pool = difficultyId === "intern"
+      ? internPhrases
+      : difficultyId === "medium" && Math.random() < 0.5
+        ? internPhrases
+        : phrases;
+    let index = Math.floor(Math.random() * pool.length);
+    let phrase = pool[index];
+    if (phrase === lastPhrase) {
+      index = (index + 1) % pool.length;
+      phrase = pool[index];
+    }
+    lastPhrase = phrase;
+    showBossPhrase(phrase);
+  }
+
+  function getLampReaction() {
+    const difficultyId = DIFFICULTIES[currentDifficulty].id;
+    if (difficultyId === "intern") {
+      return "ТЫ УЖЕ НЕСЁШЬ СВЕТИЛЬНИК? МОЛОДЕЦ. Я КАК РАЗ ХОТЕЛ ПОВЫСИТЬ ТЕБЕ ЗАРПЛАТУ";
+    }
+    if (difficultyId === "medium" && Math.random() < 0.5) return internPhrases[0];
+    return "КУДА ТЫ НЕСЁШЬ КОРПОРАТИВНЫЙ СВЕТИЛЬНИК?";
   }
 
   function updateHud() {
     if (!player) return;
-    ui.hudLevel.textContent = `${String(currentLevel + 1).padStart(2, "0")} / ${LEVELS[currentLevel].name}`;
+    ui.hudLevel.textContent = `${String(currentLevel + 1).padStart(2, "0")} / ${LEVELS[currentLevel].name} · ${DIFFICULTIES[currentDifficulty].name}`;
     const exitIsBehind = door.x < lamp.x;
     ui.objective.textContent = player.hasLamp
       ? exitIsBehind ? "ВЕРНИСЬ СО СВЕТИЛЬНИКОМ К ВЫХОДУ" : "ОТНЕСИ СВЕТИЛЬНИК К ВЫХОДУ"
@@ -767,7 +858,7 @@
       spawnParticles(lamp.x + lamp.w / 2, lamp.y + 10, 24, 130);
       shake = 2;
       showToast("СВЕТИЛЬНИК У ТЕБЯ! ТЕПЕРЬ К ДВЕРИ «ВЫХОД».", 3);
-      showBossPhrase("КУДА ТЫ НЕСЁШЬ КОРПОРАТИВНЫЙ СВЕТИЛЬНИК?", 4.2);
+      showBossPhrase(getLampReaction(), 4.2);
       speechCountdown = 6;
       playSound("pickup");
       updateHud();
@@ -921,24 +1012,29 @@
     }
   }
 
+  function resetIdleDialogue() {
+    idleTime = 0;
+    idleAnnounced = false;
+    idleShouting = false;
+    idleWriteLogged = false;
+    writeCountdown = 0;
+    playerSpeechVisible = 0;
+    ui.playerSpeech.hidden = true;
+
+    if (bossIsWriting) {
+      bossIsWriting = false;
+      speechVisible = 0;
+      ui.speech.hidden = true;
+      speechCountdown = Math.max(speechCountdown, 1.5);
+    }
+  }
+
   function updateIdle(dt) {
+    const idlePhrase = DIFFICULTIES[currentDifficulty].idlePhrase;
     const standingStill = player.grounded && Math.abs(player.vx) < 1.5 && !input.left && !input.right;
 
-    if (!standingStill) {
-      idleTime = 0;
-      idleAnnounced = false;
-      idleShouting = false;
-      idleWriteLogged = false;
-      writeCountdown = 0;
-      playerSpeechVisible = 0;
-      ui.playerSpeech.hidden = true;
-
-      if (bossIsWriting) {
-        bossIsWriting = false;
-        speechVisible = 0;
-        ui.speech.hidden = true;
-        speechCountdown = Math.max(speechCountdown, 1.5);
-      }
+    if (!standingStill || !idlePhrase) {
+      resetIdleDialogue();
       return;
     }
 
@@ -947,7 +1043,7 @@
 
     if (!idleAnnounced) {
       idleAnnounced = true;
-      showPlayerPhrase("ЧЕ, КАРАПУЗ, ДОПРЫГНУТЬ НЕ МОЖЕШЬ?");
+      showPlayerPhrase(idlePhrase);
     }
 
     if (!idleShouting) {
@@ -985,10 +1081,11 @@
     }
   }
 
-  function update(dt) {
+  function update(realDt) {
     if (mode !== "playing") return;
 
-    elapsed += dt;
+    const dt = realDt * DIFFICULTIES[currentDifficulty].timeScale;
+    elapsed += realDt;
     eggCooldown = Math.max(0, eggCooldown - dt);
     player.invulnerable = Math.max(0, player.invulnerable - dt);
     doorHintCooldown = Math.max(0, doorHintCooldown - dt);
@@ -1000,11 +1097,11 @@
     if (mode !== "playing") return;
     updateEggs(dt);
     updateParticles(dt);
-    updateIdle(dt);
-    updateSpeech(dt);
+    updateIdle(realDt);
+    updateSpeech(realDt);
 
     const targetCamera = clamp(player.x + player.w / 2 - WIDTH * 0.4, 0, worldWidth - WIDTH);
-    camera.x += (targetCamera - camera.x) * Math.min(1, dt * 6);
+    camera.x += (targetCamera - camera.x) * Math.min(1, realDt * 6);
     updateHud();
   }
 
@@ -1550,6 +1647,9 @@
     button.addEventListener("contextmenu", (event) => event.preventDefault());
   });
 
+  document.querySelectorAll("[data-difficulty]").forEach((button) => {
+    button.addEventListener("click", () => setDifficulty(Number(button.dataset.difficulty)));
+  });
   document.getElementById("start-button").addEventListener("click", () => startGame());
   document.getElementById("help-start-button").addEventListener("click", () => startGame());
   document.getElementById("help-button").addEventListener("click", showHelp);
@@ -1589,6 +1689,7 @@
   }
 
   placeTouchControls();
+  setDifficulty(currentDifficulty);
   showMenu();
   requestAnimationFrame(frame);
 })();

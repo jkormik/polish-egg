@@ -177,6 +177,40 @@ h1 .title-egg {
   line-height: 1.45;
 }
 
+.difficulty-switch {
+  display: grid;
+  grid-template-columns: .95fr 1.25fr 1fr;
+  gap: 5px;
+  margin-bottom: 7px;
+}
+
+.difficulty-switch button {
+  min-height: 30px;
+  padding: 5px 6px;
+  border: 1px solid var(--white);
+  border-radius: 0;
+  background: var(--black);
+  color: var(--white);
+  font-size: clamp(7px, .85vw, 10px);
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.difficulty-switch button:hover,
+.difficulty-switch button.is-active {
+  background: var(--white);
+  color: var(--black);
+}
+
+.difficulty-note {
+  margin-bottom: 12px;
+  font-size: clamp(7px, .8vw, 10px);
+  font-weight: 700;
+  line-height: 1.3;
+  opacity: .7;
+}
+
 .menu-actions {
   display: flex;
   align-items: stretch;
@@ -994,6 +1028,21 @@ kbd {
     padding: 5px;
   }
 
+  .difficulty-note {
+    display: none;
+  }
+
+  .difficulty-switch {
+    gap: 3px;
+    margin-bottom: 5px;
+  }
+
+  .difficulty-switch button {
+    min-height: 24px;
+    padding: 3px;
+    font-size: 6px;
+  }
+
   .menu-actions {
     align-items: flex-start;
     flex-direction: column;
@@ -1110,8 +1159,24 @@ kbd {
     padding-top: 8px;
   }
 
+  .menu-screen {
+    padding: 4% 5%;
+  }
+
+  .menu-screen .eyebrow {
+    display: none;
+  }
+
+  h1 {
+    font-size: 32px;
+  }
+
+  .menu-actions {
+    gap: 4px;
+  }
+
   .menu-actions .button {
-    min-height: 28px;
+    min-height: 26px;
     font-size: 8px;
   }
 
