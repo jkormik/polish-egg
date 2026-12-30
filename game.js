@@ -483,6 +483,43 @@
     return hunter;
   }
 
+  function randomizeHunterSpawns() {
+    const minimumDistance = Math.min(360, Math.max(220, Math.round(worldWidth * 0.18)));
+    const usedPositions = [];
+
+    for (const hunter of hunters) {
+      const candidates = [];
+      for (const platform of platforms) {
+        const minX = Math.max(0, Math.ceil(platform.x + 4));
+        const maxX = Math.min(worldWidth - hunter.w - 4, Math.floor(platform.x + platform.w - hunter.w - 4));
+        for (let x = minX; x <= maxX; x += 16) {
+          candidates.push({ x, y: platform.y - hunter.h });
+        }
+      }
+
+      const farCandidates = candidates.filter((candidate) =>
+        Math.abs(candidate.x - playerSpawn.x) >= minimumDistance &&
+        Math.abs(candidate.x - lamp.x) > 30 &&
+        Math.abs(candidate.x - door.x) > 35
+      );
+      const separatedCandidates = farCandidates.filter((candidate) =>
+        usedPositions.every((used) => Math.abs(candidate.x - used.x) >= 42)
+      );
+      const pool = separatedCandidates.length > 0 ? separatedCandidates : farCandidates;
+      const chosen = pool[Math.floor(Math.random() * pool.length)] || {
+        x: playerSpawn.x < worldWidth / 2 ? worldWidth - 60 : 20,
+        y: FLOOR_Y - hunter.h
+      };
+
+      hunter.x = chosen.x;
+      hunter.y = chosen.y;
+      hunter.vx = 0;
+      hunter.vy = 0;
+      hunter.grounded = true;
+      usedPositions.push(chosen);
+    }
+  }
+
   function clamp(value, min, max) {
     return Math.max(min, Math.min(max, value));
   }
@@ -602,6 +639,7 @@
     hunters = [boss];
     if (currentLevel >= 9) hunters.push(makeHunter("designer"));
     if (currentLevel >= 14) hunters.push(makeHunter("logistic"));
+    randomizeHunterSpawns();
     caughtBy = null;
     eggs = [];
     particles = [];
