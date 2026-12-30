@@ -227,8 +227,11 @@
 
   function loadDifficulty() {
     try {
-      const saved = Number(localStorage.getItem(DIFFICULTY_KEY));
-      if (Number.isInteger(saved) && saved >= 0 && saved < DIFFICULTIES.length) return saved;
+      const stored = localStorage.getItem(DIFFICULTY_KEY);
+      if (stored !== null) {
+        const saved = Number(stored);
+        if (Number.isInteger(saved) && saved >= 0 && saved < DIFFICULTIES.length) return saved;
+      }
     } catch (_) {
       // Use the original difficulty when browser storage is unavailable.
     }
